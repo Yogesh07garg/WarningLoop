@@ -256,6 +256,7 @@ function App() {
     </>
   );
 }
+import { poll, awake } from "./poll";
 function Dashboard({ token }: { token: string }) {
   const [s, setState] = useState<State>(),
     [version, setVersion] = useState(0),
@@ -277,7 +278,18 @@ function Dashboard({ token }: { token: string }) {
       setVersion(r.version);
     }
   }
+  const flight = useRef<Promise<boolean> | null>(null);
+  function checkInbox() {
+    return (flight.current ??= loadInbox().finally(() => {
+      flight.current = null;
+    }));
+  }
   async function refresh() {
+    // A mutation queued during a read needs a subsequent synchronization.
+    if (flight.current) await flight.current;
+    return checkInbox();
+  }
+  async function loadInbox() {
     try {
       list(await pending(role));
       if (!navigator.onLine) throw Error("Disconnected");
@@ -288,7 +300,7 @@ function Dashboard({ token }: { token: string }) {
             ? { ...headers, "X-Inbox-Tag": inboxTag.current }
             : headers,
       });
-      if (sessionStorage.getItem("drillToken") !== token) return;
+      if (sessionStorage.getItem("drillToken") !== token) return false;
       if (hosted && r.storageScope !== sessionStorage.getItem("drillScope"))
         throw Object.assign(
           Error("Account assignment changed. Sign in again."),
@@ -304,6 +316,7 @@ function Dashboard({ token }: { token: string }) {
       }
       list(await pending(role));
       setError("");
+      return true;
     } catch (e) {
       if (
         e instanceof Error &&
@@ -319,30 +332,41 @@ function Dashboard({ token }: { token: string }) {
             e.message +
             " · Exit this role and sign in again.",
         );
-        return;
+        return false;
       }
       setError(
         "Offline or session expired · cached drill may be stale · " + String(e),
       );
+      return false;
     }
   }
   useEffect(() => {
+    let stopped = false;
+    let cancel = () => {};
     async function load() {
       const cached = await snapshot(role);
+      list(await pending(role));
       if (cached) {
         apply(cached);
-        setError("Checking cached drill·");
+        setError(
+          navigator.onLine
+            ? "Checking cached drill…"
+            : "Offline · cached drill may be stale",
+        );
       }
-      await refresh();
+      if (!stopped)
+        cancel = poll(checkInbox, 2000, () =>
+          setError(
+            "Updates paused · interact to resume or reload after 15 minutes.",
+          ),
+        );
     }
     load().catch((e) => setError("Storage unavailable " + String(e)));
-    const timer = setInterval(refresh, 2000);
     const disconnected = () => setError("Offline · cached drill may be stale");
     window.addEventListener("offline", disconnected);
-    window.addEventListener("online", refresh);
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("online", refresh);
+      stopped = true;
+      cancel();
       window.removeEventListener("offline", disconnected);
     };
   }, [token]);
@@ -394,6 +418,7 @@ function Dashboard({ token }: { token: string }) {
             await new Promise((resolve) =>
               setTimeout(resolve, hosted ? 2000 : 500),
             );
+            if (!awake()) continue;
             job = await request("jobs/" + id, { headers });
           }
           await refresh();

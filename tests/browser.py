@@ -25,8 +25,30 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert server.started
     browser = pw.chromium.launch(channel="msedge")
 
+    from collections import Counter
+
+    requests = Counter()
+
     def page(role, width):
         p = browser.new_page(viewport={"width": width, "height": 820})
+        p.on(
+            "request",
+            lambda r: (
+                requests.update(
+                    [
+                        (
+                            role,
+                            r.method,
+                            r.url.split("?")[0].split("/")[-1]
+                            if "/jobs/" not in r.url
+                            else "job-status",
+                        )
+                    ]
+                )
+                if "/api/" in r.url
+                else None
+            ),
+        )
         p.set_default_timeout(8000)
         p.goto("http://127.0.0.1:18091")
         p.get_by_text(role, exact=True).click()
@@ -227,6 +249,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "1000 markers and list records, filtered parity and desktop overflow verified"
     )
+    print(sorted(requests.items()))
     browser.close()
     server.should_exit = True
     thread.join(5)

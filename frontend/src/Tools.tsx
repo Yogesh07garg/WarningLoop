@@ -1,3 +1,4 @@
+import { poll } from "./poll";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { api } from "./identity";
@@ -558,18 +559,19 @@ export function Notices({
           setPage(data);
           warn("");
         }
+        return true;
       } catch {
         if (active) {
           setPage(undefined);
           warn("Source history offline or unavailable");
         }
+        return false;
       }
     }
-    void read();
-    const timer = setInterval(read, 10000);
+    const cancel = poll(read, 10000);
     return () => {
       active = false;
-      clearInterval(timer);
+      cancel();
     };
   }, [cursor, token, revision]);
   return (
