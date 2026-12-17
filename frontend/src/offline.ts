@@ -13,6 +13,7 @@ export type Op = {
   body: string;
   id: string;
   conflict?: string;
+  originalVersion?: number;
 };
 export const purge = async (role: string) =>
   (await db).delete("snapshots", role);
@@ -54,8 +55,33 @@ export async function sync(role: string, token: string) {
         body: op.body,
       });
       if (res.ok) {
-        await res.json();
-        await discard(key);
+        const result = await res.json();
+        // Commit the acknowledgement and its immediate successor atomically.
+        // Never rebase volunteer reports or skip intervening coordinator writes.
+        const tx = (await db).transaction("queue", "readwrite");
+        await tx.store.delete(key);
+        if (role === "household" && result.version === op.version + 1) {
+          let next = await tx.store.openCursor(
+            IDBKeyRange.lowerBound(key, true),
+          );
+          while (next && next.value.role !== role) next = await next.continue();
+          const originalVersion = op.originalVersion ?? op.version;
+          if (
+            next &&
+            !next.value.conflict &&
+            next.value.version === originalVersion &&
+            ["ack", "help"].includes(next.value.action)
+          ) {
+            await next.update({
+              ...next.value,
+              originalVersion,
+              version: result.version,
+            });
+          }
+        }
+        await tx.done;
+        // Read the updated version on the next sync cycle.
+        if (role === "household") break;
         continue;
       }
       if ([403, 409, 422].includes(res.status)) {

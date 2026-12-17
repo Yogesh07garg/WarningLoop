@@ -192,6 +192,14 @@ class Action(BaseModel):
     number: int = Field(default=17, ge=0, le=999999)
 
 
+def update_window(s):
+    if "window" in s:
+        start, end = s["window"]
+        s["closed"] = start <= s["clock"] < end
+        if s["clock"] >= end:
+            del s["window"]
+
+
 def act(s, role, action, a):
     worker = int(role == "backup")
     if worker and "backup" not in s:
@@ -258,11 +266,7 @@ def act(s, role, action, a):
                 s["closed"] = not s["closed"]
         elif action == "advance":
             s["clock"] = min(s["clock"] + 300, 7200)
-            if "window" in s:
-                start, end = s["window"]
-                s["closed"] = start <= s["clock"] < end
-                if s["clock"] >= end:
-                    del s["window"]
+            update_window(s)
 
             if s["clock"] >= 7200:
                 s.update(approved=False, route=[], summary=None, paused=True)
@@ -306,6 +310,11 @@ def act(s, role, action, a):
         )
         r["contact"] = action
         s["clock"] = max(s["clock"], min(p.get("elapsed", 0) for p in team(s)))
+        if "window" in s:
+            update_window(s)
+            s["approved"] = False
+            s["route"] = plan(s)
+            return
         s["approved"] = bool(s["route"])
         return
     else:
