@@ -156,6 +156,43 @@ def insertion(travel, workers, rows, fixed):
     return tours
 
 
+def relocate(travel, workers, rows, tours):
+    """One best directed relocation per tour. Preserve coverage and frozen prefixes."""
+    improved: list[list] = []
+    for worker, tour in zip(workers, tours, strict=True):
+        if not tour:
+            improved.append([])
+            continue
+
+        def cost(seq, worker=worker):
+            return sum(x[2] for x in seq) + travel.back(
+                rows[seq[-1][0]]["node"], worker.home
+            )
+
+        best = tour
+        movable = range(len(worker.frozen), len(tour))
+        for src in movable:
+            for dst in movable:
+                if src == dst:
+                    continue
+                order = [x[0] for x in tour]
+                order.insert(dst, order.pop(src))
+                trial = []
+                t, node = worker.now, worker.node
+                for i in order:
+                    result = extend(travel, worker, node, t, rows[i])
+                    if not result:
+                        break
+                    t, seconds = result
+                    node = rows[i]["node"]
+                    trial.append((i, t, seconds))
+                else:
+                    if cost(trial) < cost(best):
+                        best = trial
+        improved.append(best)
+    return improved
+
+
 def reason(travel, workers, r):
     if r["node"] not in travel.g:
         return "outside road graph"
@@ -267,6 +304,7 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
             build("priority", len(workers) // 2),
             build("urgent-nearest", len(workers) // 2),
             commitments,
+            relocate(travel, workers, rows, fallback),
             insertion(travel, workers, rows, commitments),
         ]
         model = cp_model.CpModel()
