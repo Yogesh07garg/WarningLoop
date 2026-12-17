@@ -30,5 +30,9 @@ try {
     $result = .local/sam42/Scripts/sam.exe local invoke Trial -t tests/local.yaml --docker-network wl42 --skip-pull-image --no-event --region ap-south-1
     $result
     if ($LASTEXITCODE -or ($result | ConvertFrom-Json).mode -ne 'LOCAL DRILL') { throw 'Trial failed' }
+    '{"verify":true}' | Set-Content .local/verify42.json
+    $check = .local/sam42/Scripts/sam.exe local invoke Trial -t tests/local.yaml --docker-network wl42 --skip-pull-image -e .local/verify42.json --region ap-south-1
+    $check
+    if ($LASTEXITCODE -or ($check | ConvertFrom-Json).mode -ne 'RESTORED') { throw 'Restart failed' }
   } finally { docker stop $id }
 } finally { docker network rm wl42 }

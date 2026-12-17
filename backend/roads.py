@@ -54,7 +54,7 @@ def parse_roads(data):
         if tags.get("barrier", "no") != "no" or restricted(tags):
             excluded.add(int(node.attrib["id"]))
     # Without turn-state routing, close the entire via junction conservatively.
-    blocked_ways = set()
+    blocked_ways: set[int] = set()
     for relation in root.findall("relation"):
         if not any(
             t.get("k") == "type" and t.get("v", "").startswith("restriction")

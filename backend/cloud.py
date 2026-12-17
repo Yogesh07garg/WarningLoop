@@ -382,12 +382,26 @@ def dispatch(event, db, table):
     return result
 
 
+def queue_image(record):
+    """Accept a single stream change, including Pipes singleton arrays."""
+    event = json.loads(record["body"])
+    if isinstance(event, list) and len(event) == 1:
+        event = event[0]
+    if not isinstance(event, dict):
+        raise TypeError("Expected one stream event")
+    image = event["dynamodb"]["NewImage"]
+    if "Keys" in event["dynamodb"] and event["dynamodb"]["Keys"] != key(
+        image["sk"]["S"]
+    ):
+        raise ValueError("Mismatched stream keys")
+    return image
+
+
 def batch(records, db, table):
     failed = []
     for record in records:
         try:
-            event = json.loads(record["body"])
-            row = event["dynamodb"]["NewImage"]
+            row = queue_image(record)
             if row["pk"] != key("")["pk"] or not row["sk"]["S"].startswith("OP#"):
                 raise ValueError("Wrong audit source")
             if int(row["expires"]["N"]) <= time.time():
@@ -453,7 +467,7 @@ def source_tick(db, table):
 
     state = read(db, table, "STATE")
     if not state:
-        return {"source": "no drill"}
+        return {"source": "no drill", "stale": True}
     existing = read(db, table, "CHANNEL")
     if existing and int(existing["expires"]["N"]) > time.time():
         import zlib
@@ -462,7 +476,11 @@ def source_tick(db, table):
         if time.time() - prior.get("attempt", 0) <= 300 or time.time() < prior.get(
             "retryAt", 0
         ):
-            return {"source": "cooldown", "stale": prior.get("stale", True)}
+            return {
+                "source": "cooldown",
+                "stale": prior.get("stale", True)
+                or time.time() - prior.get("checked", 0) > 600,
+            }
     response = channel.notices(
         db,
         table,
@@ -497,6 +515,8 @@ def handler(event, context):
             and context.get_remaining_time_in_millis() > 18000
         ):
             result.update(source_tick(db, table))
+        elif os.getenv("SCHEDULED_SOURCE") == "on":
+            result.update(source="insufficient time", stale=True)
         print(
             json.dumps(
                 {"event": "maintenance", "request_id": context.aws_request_id, **result}
@@ -749,11 +769,22 @@ def consume(records, db, table):
     failed = []
     for record in records:
         try:
-            item = json.loads(record["body"])["dynamodb"]["NewImage"]
+            item = queue_image(record)
             sk = item["sk"]["S"]
             if item["pk"] != key(sk)["pk"] or not sk.startswith("JOB#"):
                 raise ValueError("Wrong drill")
-            if execute(db, table, str(uuid.UUID(sk[4:]))):
+            identifier = str(uuid.UUID(sk[4:]))
+            completed = execute(db, table, identifier)
+            print(
+                json.dumps(
+                    {
+                        "event": "planner_delivery",
+                        "job": identifier,
+                        "acknowledged": completed,
+                    }
+                )
+            )
+            if completed:
                 continue
         except (ClientError, HTTPException, KeyError, ValueError, TypeError) as exc:
             print(encoded({"failure": type(exc).__name__}))

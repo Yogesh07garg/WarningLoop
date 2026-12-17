@@ -19,7 +19,16 @@ def handler(event, context):
         aws_access_key_id="local",
         aws_secret_access_key="local",
     )
-    table = "trial" + uuid.uuid4().hex
+    table = "trial42"
+    if event == {"verify": True}:
+        pointer = cloud.read(db, table, "STATE")
+        assert pointer["version"] == cloud.number(8)
+        restored = cloud.restore(db, table, pointer)
+        assert valid(restored) and restored["closed"] and not restored["approved"]
+        assert restored["rows"][0]["ack"] and restored["rows"][0]["help"] == [
+            "Blankets"
+        ]
+        return {"mode": "RESTORED", "revision": 8}
     db.create_table(
         TableName=table,
         BillingMode="PAY_PER_REQUEST",
@@ -69,7 +78,9 @@ def handler(event, context):
             trace.append("expired lease")
         message = {
             "messageId": "fixture",
-            "body": json.dumps({"dynamodb": {"NewImage": row}}),
+            "body": json.dumps(
+                [{"dynamodb": {"Keys": cloud.key(row["sk"]["S"]), "NewImage": row}}]
+            ),
         }
         assert not cloud.consume([message, message], db, table)["batchItemFailures"]
         assert cloud.current_job(db, table, identifier)["phase"]["S"] == "succeeded"

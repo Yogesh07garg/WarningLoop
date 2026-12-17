@@ -48,3 +48,41 @@ resource "aws_cloudwatch_metric_alarm" "pressure" {
   threshold           = each.value
   treat_missing_data  = "notBreaching"
 }
+
+resource "aws_cloudwatch_log_metric_filter" "source" {
+  count          = var.scheduled_source ? 1 : 0
+  name           = "${local.name}-source"
+  log_group_name = aws_cloudwatch_log_group.function["maintenance"].name
+  pattern        = "{ ($.event = \"maintenance\") && ($.stale IS FALSE) }"
+  metric_transformation {
+    name      = "FreshSample"
+    namespace = "WarningLoop/${local.name}"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "source" {
+  count               = var.scheduled_source ? 1 : 0
+  alarm_name          = "${local.name}-source-stale"
+  namespace           = "WarningLoop/${local.name}"
+  metric_name         = "FreshSample"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 2
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+}
+
+resource "aws_cloudwatch_metric_alarm" "planner_duration" {
+  alarm_name          = "${local.name}-planner-duration"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Duration"
+  statistic           = "Maximum"
+  dimensions          = { FunctionName = aws_lambda_function.fn["planner"].function_name }
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 75000
+  treat_missing_data  = "notBreaching"
+}
