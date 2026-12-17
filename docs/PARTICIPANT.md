@@ -20,3 +20,21 @@ Student verification is participant-confirmed complete. No repeat verification r
 5. Approve a synthetic route from desktop. In volunteer view deny GPS, then allow it in site settings. Verify visible accuracy, observation time and stop. Revoke permission while active and background the tab. Verify no continued collection. Test offline contact reporting. Do not log coordinates.
 6. Only after channel approval and protected callback deployment, confirm a real drill message on each channel. Press a request button and acknowledgement separately. Verify the assistance remains open. Record only channel, time and redacted result.
 7. Remove forwarding, disable USB debugging and revoke the PC authorization. Clear site data only after pending work is reconciled.
+
+## Local inbound validation
+
+Use a dedicated test bot only. Polling consumes updates. Do not run while any other consumer is active. Get authorization for the channel, recipient and labelled exercise before a real test. The [Telegram API](https://core.telegram.org/bots/api#getupdates) makes webhook and polling modes exclusive. In a fresh PowerShell 7 window from the repo root, set the environment before starting the server. The token stays in process memory and inherited child environments. Never save it to history or screenshots.
+
+~~~powershell
+$env:TELEGRAM_MODE = 'poll'
+$env:TELEGRAM_BOT_TOKEN = Read-Host -MaskInput 'Dedicated test bot token'
+try {
+  .venv\Scripts\python -m backend.poll
+} finally {
+  Remove-Item Env:TELEGRAM_BOT_TOKEN
+}
+~~~
+
+This reads one batch without sending messages. Repeat after an approved test message and private button response. Only a previously bound, unexpired callback can record a response. A configured TELEGRAM_WEBHOOK_SECRET or active remote webhook prevents polling. Do not delete a webhook automatically. The offset advances locally in the same transaction as the result. The next poll confirms the previous offset at Telegram. Stop on unknown state.
+
+For webhook-only testing use a separate clean process. Set TELEGRAM_MODE to webhook and TELEGRAM_WEBHOOK_SECRET with Read-Host -MaskInput. For Meta set WHATSAPP_APP_SECRET the same way and set WHATSAPP_VERIFY_TOKEN with a separate random challenge value. Keep all credentials off the command line. No callback host, real recipient or send is approved here.

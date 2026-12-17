@@ -37,3 +37,11 @@ Reviewed local source, handoff, project, feature, architecture, schema, API, sec
 
 ## Cross-cutting differences
 API_SPEC proposes separate versioned resources, sync batches, cursor pagination and jobs. The current UI uses a single bounded drill, inline planning and full snapshot polling. Local SQLite stores aggregate JSON with transactional version checks and idempotency. The cloud adapter implements a smaller subset. Larger plans must be staged with a conditional pointer before hosted use. Terraform validation does not prove AWS authorization, billing, scaling or operational correctness. Timings reflect this Windows machine only. [Participant steps](PARTICIPANT.md) and [cloud review](CLOUD.md) are separate gates.
+
+## Checkpoint · December 17 · supersedes corresponding local gaps above
+
+- F02/F03. Coordinator publication uses reviewed source snapshots, consent, geometry and revision expiry. Supersession and cancellation are applied on source check. Updated copies require fresh review. One household identity, no installed administrative registry, no automated feed monitor or live cancellation proof. Browser19 measured 1.960 seconds locally.
+- F05/F07/F20. All positions after frozen prefixes are evaluated in a candidate construction. Unselected rows have diagnostics and route changes show old and new stops. No proof of optimality or global infeasibility. Mid-edge continuity, broader windows and worst-case matrix work remain.
+- F10/F23. Grid schematic, role screens, navigation links and queue explanations were exercised on desktop Edge. Full separate views, licensed road background and device accessibility remain.
+- F12/F14. Local polling mode, batch callbacks and early statuses have fixtures. Real provider validation remains pending.
+- F24. Staged pointer publication and opt-in verified Delhi data path exercised in DynamoDB Local. No deployed source, provider or async planner. See CLOUD.md.
