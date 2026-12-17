@@ -35,7 +35,40 @@ def delhi():
     data = SOURCE.read_bytes()
     if hashlib.sha256(data).hexdigest() != DIGEST:
         raise ValueError("Unverified Delhi snapshot")
+    return parse_roads(data)
+
+
+def restricted(tags):
+    return any(
+        tags.get(k, "yes") not in ("yes", "public", "permissive", "designated")
+        for k in ("access", "vehicle", "motor_vehicle", "motorcar")
+    ) or any("conditional" in k for k in tags)
+
+
+def parse_roads(data):
     root = fromstring(data)
+    # No access credentials in a drill. Never route through a gate or restricted node.
+    excluded = set()
+    for node in root.findall("node"):
+        tags = {t.attrib["k"]: t.attrib["v"] for t in node.findall("tag")}
+        if tags.get("barrier", "no") != "no" or restricted(tags):
+            excluded.add(int(node.attrib["id"]))
+    # Without turn-state routing, close the entire via junction conservatively.
+    blocked_ways = set()
+    for relation in root.findall("relation"):
+        if not any(
+            t.get("k") == "type" and t.get("v", "").startswith("restriction")
+            for t in relation.findall("tag")
+        ):
+            continue
+        via = [m for m in relation.findall("member") if m.get("role") == "via"]
+        if not via:
+            raise ValueError("Restriction without via")
+        for member in via:
+            if member.get("type") not in ("node", "way"):
+                raise ValueError("Unsupported restriction")
+            target = excluded if member.get("type") == "node" else blocked_ways
+            target.add(int(member.attrib["ref"]))
     points = {
         int(n.attrib["id"]): (float(n.attrib["lat"]), float(n.attrib["lon"]))
         for n in root.findall("node")
@@ -43,10 +76,7 @@ def delhi():
     g = nx.DiGraph()
     for w in root.findall("way"):
         tags = {x.attrib["k"]: x.attrib["v"] for x in w.findall("tag")}
-        if any(
-            tags.get(k, "yes") not in ("yes", "public", "permissive", "designated")
-            for k in ["access", "vehicle", "motor_vehicle", "motorcar"]
-        ) or any("conditional" in k for k in tags):
+        if restricted(tags) or int(w.attrib["id"]) in blocked_ways:
             continue
         nodes = [int(n.attrib["ref"]) for n in w.findall("nd")]
         direction = tags.get(
@@ -62,6 +92,8 @@ def delhi():
         speed = tags.get("maxspeed", "")
         kph = min(20, int(speed)) if speed.isdecimal() and int(speed) > 0 else 20
         for a, b in pairwise(nodes):
+            if a in excluded or b in excluded:
+                continue
             distance = metres(points[a], points[b])
             for u, v in (
                 [(a, b), (b, a)] if direction in ("no", "false", "0") else [(a, b)]

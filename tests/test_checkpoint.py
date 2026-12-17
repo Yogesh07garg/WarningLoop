@@ -6,10 +6,9 @@ from backend.main import Action, act
 from backend.roads import SOURCE, delhi
 
 
-@pytest.mark.skipif(not SOURCE.exists(), reason="Private Delhi snapshot unavailable")
-def test_schedule():
+def test_schedule(road_graph):
     s = road_seed(17)
-    edge = list(list(delhi().edges)[-1])
+    edge = list(list(road_graph.edges)[-1])
 
     def step(action, **kw):
         act(s, "coordinator", action, Action(**kw))
@@ -74,13 +73,14 @@ def test_indexed_directed_matrix():
             assert all(t.seconds(u, v) == expected.get(v, 10**9) for v in g)
 
 
-@pytest.mark.skipif(not SOURCE.exists(), reason="Private Delhi snapshot unavailable")
-def test_road_window_integration():
+@pytest.mark.parametrize("seed", [17, 8])
+def test_road_window_integration(road_graph, seed):
     from itertools import pairwise
 
     from backend.drill import valid
 
-    s = road_seed(17)
+    s = road_seed(seed)
+    isolated = road_graph.out_degree(s["home"]) == 1
 
     def step(name, **kw):
         act(s, "coordinator", name, Action(**kw))
@@ -90,7 +90,13 @@ def test_road_window_integration():
     edge = next(list(pair) for leg in s["route"] for pair in pairwise(leg["path"]))
     step("schedule", segment=edge, category="Ice", delay=300, duration=300)
     for closed in [False, True]:
-        assert s["closed"] == closed and not s["approved"] and valid(s)
+        assert s["closed"] == closed and not s["approved"]
+        if isolated:
+            assert not s["route"] and not valid(s)
+            with pytest.raises(HTTPException):
+                step("approve", reviewed=True)
+        else:
+            assert valid(s)
         assert all(
             set(pair) != set(edge)
             for leg in s["route"]
@@ -116,3 +122,43 @@ def test_disconnected_reason():
     priority(s["rows"][0], 0)
     result = solve(Travel(g), [Worker(0, 0, 0)], {0: s["rows"][0]})
     assert result["reasons"][0] == "unreachable" and result["routes"] == [[]]
+
+
+@pytest.fixture(params=["generated"] + (["Delhi"] if SOURCE.exists() else []))
+def road_graph(request, monkeypatch):
+    if request.param == "Delhi":
+        return delhi()
+    from backend.roads import parse_roads
+
+    # Public deterministic street mesh, no real addresses or copied geometries.
+    nodes = "".join(
+        f'<node id="{i + 100}" lat="{i // 33 / 1000}" lon="{i % 33 / 1000}"/>'
+        for i in range(1089)
+    )
+    lines = [range(i * 33, i * 33 + 33) for i in range(33)] + [
+        range(i, 1089, 33) for i in range(33)
+    ]
+    ways = ""
+    for k, line in enumerate(lines):
+        refs = "".join(f'<nd ref="{i + 100}"/>' for i in line)
+        ways += f'<way id="{k}">{refs}<tag k="highway" v="residential"/></way>'
+    graph = parse_roads(f"<osm>{nodes}{ways}</osm>".encode())
+    monkeypatch.setattr("backend.main.delhi", lambda: graph)
+    monkeypatch.setattr("backend.drill.delhi", lambda: graph)
+    assert len({r["node"] for r in road_seed(17, 1000)["rows"]}) == 1000
+    return graph
+
+
+def test_barriers_and_turns():
+    from backend.roads import parse_roads
+
+    graph = parse_roads(b"""<osm>
+    <node id="1" lat="0" lon="0"/>
+    <node id="2" lat="0" lon="1"/>
+    <node id="3" lat="0" lon="2"><tag k="barrier" v="gate"/></node>
+    <node id="4" lat="0" lon="3"/>
+    <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="oneway" v="yes"/></way>
+    <way id="11"><nd ref="2"/><nd ref="4"/></way>
+    <relation><tag k="type" v="restriction"/><member role="via" type="node" ref="4"/></relation>
+    </osm>""")
+    assert list(graph.edges) == [(1, 2)]
