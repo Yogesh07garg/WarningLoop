@@ -58,3 +58,10 @@ Enter the token at the hidden prompt and verify the username against BotFather. 
 WhatsApp still needs separate authorized HTTPS hosting for GET and POST /api/v1/webhooks/whatsapp. Configure the verify token and app secret privately, subscribe to messages, initiate the test conversation, and only after approval use the test number, matching verified recipient, supported version and fresh session. Local challenge, signature and reconciliation fixtures cannot establish delivery.
 
 For Android run npm.cmd --prefix frontend run build then .\scripts\start.ps1. With platform tools run .\scripts\android.ps1 in another terminal, or use the Chrome procedure above. The script records only manual observations under ignored evidence/private. For duplicate retry disconnect immediately after submitting and verify one logical result on reconnect. Test TalkBack labels, focus sequence, 200% text and reachability. Do not mark a retry proven without observing the retry.
+
+## Current participant sequence
+
+1. No further Telegram action. The existing private trial was verified read-only. Never post the token, transcript identifiers or database.
+2. When available, combine the Android checklist above with a fluent English/Hindi listener. Record observations privately and request independent coordinator review of priority weights. Do not press provider buttons as part of the device rehearsal.
+3. For WhatsApp, stop at the official Meta test number and your own verified recipient. Keep credentials private. Wait for an approved secured callback endpoint before starting a test session or authorizing one labelled send. No paid resources.
+4. Before a separate deployment decision confirm event check-in, any submission-form uptime requirement and private credit eligibility, expiry, billing entity and fees. The [approval review](APPROVAL.md) remains on hold. Repository publication, video upload and submission each require authorization.

@@ -13,7 +13,7 @@
 |F07|Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected.|PARTIAL|unit18 interrupted edge, frozen task and stale job, guard01 36 replans | Coalesce event bursts, verify positions and offline claim release across workers|
 |F08|Close edge, affected path invalidated, valid alternate or no route; reopen and recompute.|PASS|unit18 scheduled affected Delhi path, both directions excluded, valid replacement, reopening, isolated destination reason and interrupted pause. browser25 impact confirmation | Local acceptance met. One interval at a time, conservative early avoidance|
 |F09|Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation.|PARTIAL|browser25 ordered dependent requests and duplicate recovery | Physical reopen, eviction and revoked volunteer report resolution|
-|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|browser25 1000 markers and matching list | Licensed basemap, keyboard marker interaction and distinct worker styling|
+|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | Clustering, production tile rights, phone and marker timing review|
 |F11|Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates.|PARTIAL|browser25 coarse foreground sharing and permission denial | Physical accuracy, background and battery checks, server revocation under lost connectivity|
 |F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PASS|[telegram21](../evidence/telegram21.md) participant delivery and polling, fixture forgery, duplicate and retry tests | Local provider only. Hosted callbacks remain unverified|
 |F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
@@ -35,4 +35,39 @@
 
 ## Acceptance amendment · channel25
 
-Use the table above for the original gates and [channel25](../evidence/channel25.md) for additional local tests. F01/02/03, F11, F14, F19, F21/22, F24 and F28 remain PARTIAL. Shared CAP, provider, GPS, active erasure and recovery adapters have local evidence only. [jobs23](../evidence/jobs23.md) adds Delhi street geometry to F10 and F23. F10 still needs keyboard marker exploration and distinct worker styling. F23 still needs physical and human review. No new hosted PASS.
+Use the table above for the original gates and [channel25](../evidence/channel25.md) for additional local tests. F01/02/03, F11, F14, F19, F21/22, F24 and F28 remain PARTIAL. Shared CAP, provider, GPS, active erasure and recovery adapters have local evidence only. [jobs23](../evidence/jobs23.md) adds Delhi street geometry to F10 and F23. See delhi28 for later map keyboard and volunteer styling tests. F23 still needs physical and human review. No new hosted PASS.
+
+## Implementation and verification index
+
+Pair this index with the exact expectations, status, run IDs and remaining gates above. Python filenames are under backend and tests. UI refers to frontend/src. Unless explicitly stated, execution evidence is local only. No feature has a deployed AWS result. The only external results claimed here are historical official source retrieval and the authorized local Telegram trial.
+
+|ID|Implementation|Tests or inspections|Evidence update|
+|---|---|---|---|
+|F01|alerts.py, channel.py, Tools.tsx|test_notices conditional sampling and outage|source02 genuine retrieval, receipt26 fixtures|
+|F02|alerts.py, notices.py|test_extended, test_controls, test_notices|channel24, receipt26|
+|F03|main.py, providers.py, cloud.py, main.tsx|test_drill flow and reset replay, browser.py, cloud_local.py|receipt26, telegram21|
+|F04|drill.py priority, main.tsx|test_drill, browser.py, policy inspection|delhi27, reviewer pending|
+|F05|allocation.py, drill.py|test_insertion, test_extended, measure.py|guard01, jobs23|
+|F06|roads.py|test_checkpoint, measure.py|roads02, jobs23|
+|F07|allocation.py, cloud.py|test_jobs, measure.py, cold_worker.py|paired19, jobs23|
+|F08|roads.py, main.py, drill.py|test_checkpoint, test_jobs, browser.py|unit18, browser25, receipt26|
+|F09|offline.ts, identity.ts|browser.py, cloud_local.py|receipt26, physical test pending|
+|F10|Tools.tsx Roads, main.py street_layer|screens.py, browser.py|delhi27|
+|F11|Tools.tsx GPS, main.py, cloud.py|browser.py and cloud_local.py|jobs23, receipt26|
+|F12|telegram_trial.py, poll.py, delivery.py, providers.py|test_providers, test_delivery, scripts/verify_trial.py|telegram21 real local, channel25 simulated hosted|
+|F14|delivery.py, providers.py, channel.py|test_delivery, test_parameters, cloud_local.py|channel25 fixtures only|
+|F15|main.tsx transcripts|browser.py, manual language checklist|receipt26 draft only|
+|F16|main.tsx speech controls|screens.py, manual playback checklist|delhi27 visual only|
+|F17|hazard.py, Tools.tsx|python -m backend.hazard, browser.py|DECISIONS and receipt26|
+|F18|drill.py seed and road_seed, main.py|test_drill, browser.py|receipt26|
+|F19|delivery.py, cloud.py, offline.ts|test_delivery, cloud_local.py, browser.py|jobs23, channel25, receipt26|
+|F20|allocation.py, scripts/paired.py|measure.py, repeat.py, cold_worker.py|paired19, jobs23|
+|F21|identity.ts, cloud.py authenticate|test_controls oidc, cloud_local.py|receipt26 synthetic tokens|
+|F22|main.py, channel.py, parameters.py|test_jobs private_subject, test_parameters, cloud_local.py|channel25 active erasure only|
+|F23|main.tsx, Tools.tsx|screens.py, browser.py|delhi27|
+|F24|cloud.py, channel.py, infra|cloud_local.py, container_trial.py|jobs23, channel25, receipt26|
+|F25|infra/*.tf|terraform fmt -check and validate|channel25, no plan or apply|
+|F26|.github/workflows, scripts/promote.py|test_release rollback, local workflow commands|channel25, no OIDC exchange|
+|F27|tests, .github/workflows|pytest, browser.py and cloud_local.py|receipt26|
+|F28|cloud.py batch and channel.py, infra/service.tf|cloud_local.py replay, inspection|jobs23, channel25|
+|F29|README, GUIDE, INTERVIEW, SUBMISSION|documentation and link review, fresh checkout pending|current checkpoint|
