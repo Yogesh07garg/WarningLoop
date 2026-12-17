@@ -878,7 +878,11 @@ def clear_subject(c, state, v, if_match):
         c.execute("DELETE FROM " + table)
     c.execute("DELETE FROM operations WHERE actor='household'")
     c.execute("UPDATE alert_epoch SET revision=?", (v + 1,))
-    row.update(ack=False, fulfilled=[], contact="Pending", consent=False)
+    row.update(ack=False, fulfilled=[], contact="Pending", consent=False, factors={})
+    for field in ("score", "reasons", "pending"):
+        row.pop(field, None)
+    state["summary"] = None
+    state["route"] = [leg for leg in state["route"] if leg["id"] != 0]
     state["approved"] = False
 
 

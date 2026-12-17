@@ -536,6 +536,9 @@ def verify_webhooks(db, table):
     live = cloud.read(db, table, "STATE")
     assert "rollback" not in live
     active = cloud.restore(db, table, live)
+    assert not active["rows"][0]["factors"] and active["paused"]
+    assert not active.get("pendingPlan") and not active["summary"]
+    assert all(leg["id"] != 0 for leg in active["route"])
     for suffix, age in (("orphan", 700), ("fresh", 0), ("rollback", 700)):
         db.put_item(
             TableName=table,

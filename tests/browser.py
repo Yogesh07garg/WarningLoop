@@ -125,6 +125,21 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "Stale version retained after reconnect and reload. Explicit discard verified."
     )
+    h.evaluate("""() => new Promise((resolve,reject)=>{
+        const req=indexedDB.open("warningloop-drill")
+        req.onsuccess=()=>{
+          const tx=req.result.transaction("queue","readwrite")
+          tx.objectStore("queue").add({role:"household",savedAt:1,action:"help",
+            body:'{"category":"expired-fixture"}',id:"expired-fixture",version:1})
+          tx.oncomplete=()=>{req.result.close();resolve()}
+          tx.onerror=reject
+        }
+    })""")
+    h.get_by_text("Expired or undated", exact=False).wait_for()
+    assert "expired-fixture" not in h.locator("body").inner_text()
+    h.get_by_text("Discard conflict").click()
+    h.get_by_text("Discard conflict").wait_for(state="hidden")
+    print("Expired queued request redacted and retained as a conflict")
     keys = []
 
     def lose_once(route):
@@ -249,6 +264,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "1000 markers and list records, filtered parity and desktop overflow verified"
     )
+    c.route("**/alerts/import", lambda r: r.fulfill(status=503, body="{}"))
+    with c.expect_response("**/alerts/import"):
+        c.get_by_role("button", name="Check SACHET").click()
+    print("Source preview outage intercepted locally")
     print(sorted(requests.items()))
     browser.close()
     server.should_exit = True

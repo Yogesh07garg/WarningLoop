@@ -25,6 +25,7 @@ export type Op = {
   body: string;
   id: string;
   conflict?: string;
+  savedAt?: number;
   originalVersion?: number;
 };
 export const purge = async (role: string) =>
@@ -39,17 +40,38 @@ export async function snapshot(role: string) {
 }
 export const save = async (role: string, r: unknown) =>
   (await database()).put("snapshots", { value: r, savedAt: Date.now() }, role);
-export const queue = async (op: Op) => (await database()).add("queue", op);
+export const queue = async (op: Op) =>
+  (await database()).add("queue", { ...op, savedAt: Date.now() });
 export const discard = async (key: IDBValidKey) =>
   (await database()).delete("queue", key);
 export async function pending(role: string) {
-  const tx = (await database()).transaction("queue");
+  const tx = (await database()).transaction("queue", "readwrite");
   const entries: { key: IDBValidKey; op: Op }[] = [];
   let cur = await tx.store.openCursor();
   while (cur) {
-    if (cur.value.role === role) entries.push({ key: cur.key, op: cur.value });
+    const op = cur.value as Op;
+    if (op.role === role) {
+      // Preserve an explicit conflict marker without keeping expired request content.
+      if (
+        op.action !== "expired" &&
+        Date.now() - (op.savedAt ?? 0) > 7 * 86400000
+      ) {
+        const marker = {
+          role,
+          version: op.version,
+          action: "expired",
+          id: "",
+          body: "{}",
+          conflict:
+            "Expired or undated response removed. Check the server before resubmitting.",
+        };
+        await cur.update(marker);
+        entries.push({ key: cur.key, op: marker });
+      } else entries.push({ key: cur.key, op });
+    }
     cur = await cur.continue();
   }
+  await tx.done;
   return entries;
 }
 export async function sync(role: string, token: string) {

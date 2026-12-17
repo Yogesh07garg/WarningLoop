@@ -116,3 +116,45 @@ if __name__ == "__main__":
                     "without credits",
                     round(total * 1.18 * rate, 2),
                 )
+
+    # Keep earlier cases reproducible. Add a separate allowance for counter
+    # writes, preflights and traffic rejected after entering the function.
+    for name, days, calls, jobs, audit, retries, rejected, edge in [
+        ("rehearsals", 4, 4000, 20, 800, False, 0, 0),
+        ("forgotten", 4, 200, 0, 0, False, 0, 0),
+        ("four-day", 4, 20000, 100, 4000, False, 0, 0),
+        ("retry", 4, 20000, 100, 4000, True, 0, 0),
+        ("judging", 30, 20000, 100, 4000, True, 0, 0),
+        ("continuous-reload", 4, 20000, 100, 4000, False, 552960 - 20000, 0),
+        ("edge-abuse", 4, 20000, 100, 4000, True, 0, 10000000),
+        ("shutdown-tail", 3, 0, 0, 0, False, 0, 0),
+    ]:
+        attempts = 3 if retries else 1
+        costs = estimate(
+            days,
+            calls,
+            jobs * attempts,
+            90 if retries else 45,
+            1,
+            2.8,
+            100000 + calls + jobs + 112,
+            200000 + rejected,
+            100000 + calls,
+            days * 25000,
+            audit,
+            0.1 + (rejected / 1e6),
+            4,
+            1,
+            0.5 + rejected / 1e6,
+            1 if retries else 0.5,
+            attempts,
+        )
+        costs["extra gateway"] = (calls + 2 * rejected + edge) * 0.00000105
+        costs["denied Lambda"] = rejected * (0.0000002 + 0.1 * 0.0000166667)
+        total = sum(costs.values())
+        print(
+            name,
+            round(total, 4),
+            round(total * 90 * 0.18, 2),
+            round(total * 90 * 1.18, 2),
+        )

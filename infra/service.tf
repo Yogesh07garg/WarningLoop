@@ -120,6 +120,7 @@ resource "aws_apigatewayv2_api" "api" {
   name          = local.name
   protocol_type = "HTTP"
   cors_configuration {
+    max_age       = 300
     allow_origins = ["https://${aws_cloudfront_distribution.web.domain_name}"]
     allow_methods = ["GET", "POST", "DELETE", "OPTIONS"]
     allow_headers = ["authorization", "if-match", "idempotency-key", "content-type", "x-confirm", "x-inbox-tag"]

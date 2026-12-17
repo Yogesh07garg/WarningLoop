@@ -207,10 +207,16 @@ def admit(db, table, bucket, limit):
 
 
 def dispatch(event, db, table):
-    admit(db, table, "api", 20000)
     headers = {k.lower(): v for k, v in event["headers"].items()}
     path = event["rawPath"]
     method = event["requestContext"]["http"]["method"]
+    # Separate revocation capacity from reads and unauthenticated provider traffic.
+    if method == "DELETE" and path in ("/api/v1/subject", "/api/v1/position"):
+        admit(db, table, "revoke", 100)
+    elif path.startswith("/api/v1/webhooks/"):
+        admit(db, table, "callbacks", 400)
+    else:
+        admit(db, table, "api", 19500)
     if path in ("/api/v1/webhooks/telegram", "/api/v1/webhooks/whatsapp"):
         from .channel import webhook
 

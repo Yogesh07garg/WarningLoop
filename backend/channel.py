@@ -143,8 +143,10 @@ def transact(
         elif method == "DELETE":
             body = json.loads(c.execute("SELECT body FROM drill").fetchone()[0])
             main.clear_subject(c, body, version, int(headers["if-match"]))
-            if body["route"] or body.get("summary") or body.get("pendingPlan"):
-                job = body["pendingPlan"] = str(uuid.uuid4())
+            # Erasure cannot depend on remaining planner capacity. Keep other
+            # frozen legs for a reviewed replan, never publish them as approved.
+            body.pop("pendingPlan", None)
+            body["paused"] = True
             pointer = cloud.stage(db, table, body, version + 1, state)
             pointer.pop("rollback", None)  # Erasure must survive rollback.
             pointer["epoch"] = cloud.number(version + 1)

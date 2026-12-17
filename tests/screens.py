@@ -62,6 +62,12 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 )
                 p.locator(".delhi-streets").first.wait_for()
                 p.wait_for_timeout(600)
+            for control in ("button", "textbox", "combobox", "checkbox", "link"):
+                assert p.get_by_role(control, name="", exact=True).count() == 0, (
+                    role,
+                    width,
+                    control,
+                )
             p.screenshot(path=f"evidence/private/{sys.argv[1]}-{role}-{width}.png")
             print(
                 role,
