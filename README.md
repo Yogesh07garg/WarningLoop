@@ -14,6 +14,8 @@ WarningLoop is a winter outreach drill for households, volunteers and coordinato
 
 The cloud adapter has local emulator evidence. AWS deployment and submission remain unverified. OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). Private extracts, flood assets and participant evidence are excluded from distribution.
 
+[Latest local evidence](evidence/gate32.md) · [AWS hold and cost sensitivities](docs/APPROVAL.md) · [Third-party inventory](docs/ATTRIBUTION.md)
+
 ## Original planning notes · historical
 **From warning sent to warning received.**
 Planning only, prepared December 9, 2026. Extract this directory into a fresh workspace; do not copy generic lab code. Before official opening, read and review only. Confirm current organizer rules and student verification separately. At opening, initialize the product repository and give Codex START_CODEX.md. Keep reference reports private if they contain restricted material; review before publication.

@@ -11,6 +11,15 @@ Student verification is participant-confirmed complete. No repeat verification r
 |Before authoritative use|Have a fluent reviewer compare EN/HI transcript and playback for place, time, numbers and negation. Only source-provided original safety text may be displayed without translated-template approval. Have a qualified coordinator review priority weights.|Explicit sign-off or corrections. No automated safety translation.|10–20 minutes with a volunteer reviewer. No spending authorized.|
 |Before cloud work|Check AWS Billing → Credits for balance, expiry and service eligibility. Mumbai is selected. Confirm root MFA, temporary scoped Identity Center access and GitHub repository/environment administrator access. Do not create root keys. Check [Mumbai approval checklist](MUMBAI.md) and verify the $10 credit and ₹50 all-inclusive personal limits.|Redacted balance and region confirmation. Approval is separate, after reviewing a final plan. No publication or provisioning yet.|15–25 minutes. Review is free. Cloud work can incur charges.|
 
+## Execution order after exams
+
+1. Privately check credits, invoice taxes, MFA, temporary scoped access and regional quotas. Confirm judging dates. Do not authorize provisioning while the cost gate is open.
+2. Check GitHub administrator access, required checks on main and two independently approved deployment environments. Keep the candidate private.
+3. Prepare only the free Meta test recipient. After a separately authorized protected HTTPS endpoint exists, verify challenge and signatures, authorize one consented drill, retain redacted message, delivery and reply evidence, unsubscribe and rotate. No further Telegram trial.
+4. Perform the Motorola procedure below. Record the exact OS, browser, build and failing steps.
+5. A fluent EN/HI reviewer should read and listen to both transcripts independently, repeat the place, time, numeric values and each negation, flag pronunciation changes and sign or reject the exact build. An emergency outreach coordinator experienced in cold-weather welfare visits should assess winter-v1 separately. Score the same unacknowledged case with heating missing versus limited (+20), mobility limited (+40), urgent cutoff at exactly 30 min (+20), then acknowledged with outstanding help (+100). Base 10. Unknowns contribute zero and require review. Deadlines are synthetic inputs. Record unsafe orderings, exclusions, corrections and dated sign-off. No implied participant qualification.
+6. After hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
+
 ## Private Android rehearsal
 
 Use scripts/start.ps1 in a clean terminal with no provider credentials. It now uses rehearsal.db. Keep warning.db untouched. With adb installed run scripts/android.ps1 in a second terminal to record private manual observations. Use either adb or Chrome forwarding. Never activate both on the same port.
