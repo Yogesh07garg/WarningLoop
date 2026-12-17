@@ -60,7 +60,14 @@ def metrics(g, rows, workers, routes, old=()):
     }
 
 
-def measure(g, n, number, real=False):
+def measure(
+    g,
+    n,
+    number,
+    real=False,
+    modes=("broadcast", "fcfs", "nearest", "priority", "solver"),
+    budget=1.0,
+):
     rng = random.Random(number)
     nodes = sorted(max(nx.strongly_connected_components(g), key=len))
     home = nodes[0]
@@ -94,8 +101,8 @@ def measure(g, n, number, real=False):
             max_seconds=max(distances[r["node"]] for r in rows.values()),
             seconds=time.perf_counter() - start,
         )
-    for mode in ["broadcast", "fcfs", "nearest", "priority", "solver"]:
-        result = solve(Travel(g), workers, rows, mode=mode)
+    for mode in modes:
+        result = solve(Travel(g), workers, rows, mode=mode, budget=budget)
         routes = result.pop("routes")
         assert validate(g, workers, rows, routes)
         missed = result.pop("unassigned")
@@ -104,6 +111,11 @@ def measure(g, n, number, real=False):
             n=n,
             seed=number,
             mode=mode,
+            cp_limit_s=budget if mode == "solver" else 0,
+            simulated_receipts={
+                str(t): sum(x["finish"] <= t for tour in routes for x in tour)
+                for t in range(0, 7201, 600)
+            },
             assigned=n - len(missed),
             high_unresolved=sum(rows[i]["score"] >= 50 for i in missed),
             weighted=sum(rows[x["id"]]["score"] for route in routes for x in route),

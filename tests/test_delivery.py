@@ -153,6 +153,7 @@ def test_retry_bound(tmp_path, monkeypatch, failure, expected):
 
 def test_status_during_send(tmp_path, monkeypatch):
     import hmac
+
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(main, "db", str(tmp_path / "race.db"))

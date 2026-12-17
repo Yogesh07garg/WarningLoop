@@ -1,0 +1,37 @@
+..............F..........                                                [100%]
+================================== FAILURES ===================================
+__________________________________ test_flow __________________________________
+
+client = <starlette.testclient.TestClient object at 0x000001FB3BC6AFF0>
+
+    def test_flow(client):
+        c = client
+        h, o, w = [login(c, k) for k in ("household", "coordinator", "volunteer")]
+        assert c.get("/api/v1/inbox").status_code == 401
+        assert post(c, h, "ack", 1, target=1).status_code == 403
+        assert post(c, h, "help", 1, category="Blankets").is_success
+        key = str(uuid4())
+        with ThreadPoolExecutor(20) as pool:
+            results = list(pool.map(lambda _: post(c, h, "ack", 2, key).json(), range(20)))
+        assert all(r == results[0] and r["version"] == 3 for r in results)
+        assert post(c, h, "help", 2, key, category="Blankets").status_code == 409
+        rows = c.get("/api/v1/inbox", headers=h).json()["data"]["rows"]
+        assert len(rows) == 1 and rows[0]["ack"] and rows[0]["help"] == ["Blankets"]
+        assert post(c, o, "plan", 3).is_success
+        assert post(c, o, "approve", 4).status_code == 409
+        assert post(c, o, "approve", 4, reviewed=True).is_success
+>       assert post(c, w, "Reached", 5).is_success
+E       AssertionError: assert False
+E        +  where False = <Response [403 Forbidden]>.is_success
+E        +    where <Response [403 Forbidden]> = post(<starlette.testclient.TestClient object at 0x000001FB3BC6AFF0>, {'Authorization': 'Bearer REDACTED'}, 'Reached', 5)
+
+tests\test_drill.py:49: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  %USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_drill.py::test_flow - AssertionError: assert False
+1 failed, 24 passed, 1 warning in 9.41s

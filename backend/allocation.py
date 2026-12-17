@@ -109,6 +109,85 @@ def changes(previous, current):
     return sum(a[0] != b[0] for a, b in pairs), sum(a[1] != b[1] for a, b in pairs)
 
 
+def insertion(travel, workers, rows, fixed):
+    """Replay each possible position after commitments, including waiting and return."""
+    pending = sorted(
+        set(rows) - {leg[0] for tour in fixed for leg in tour},
+        key=lambda i: (
+            not rows[i].get("help"),
+            -rows[i]["score"],
+            rows[i]["deadline"],
+            i,
+        ),
+    )
+    tours = [list(tour) for tour in fixed]
+    for i in pending:
+        best = None
+        for k, w in enumerate(workers):
+            tour = tours[k]
+            if not w.available or len(tour) >= w.capacity or not eligible(rows[i], w):
+                continue
+            for j in range(len(w.frozen), len(tour) + 1):
+                node = w.node if not j else rows[tour[j - 1][0]]["node"]
+                t = w.now if not j else tour[j - 1][1]
+                trial = tour[:j]
+                for key in [i] + [leg[0] for leg in tour[j:]]:
+                    result = extend(travel, w, node, t, rows[key])
+                    if not result:
+                        break
+                    t, seconds = result
+                    node = rows[key]["node"]
+                    trial.append((key, t, seconds))
+                else:
+                    old_return = (
+                        travel.back(rows[tour[-1][0]]["node"], w.home) if tour else 0
+                    )
+                    delta = (
+                        sum(x[2] for x in trial)
+                        + travel.back(node, w.home)
+                        - sum(x[2] for x in tour)
+                        - old_return
+                    )
+                    rank = (delta, t, k, j)
+                    if best is None or rank < best[0]:
+                        best = (rank, trial)
+        if best:
+            tours[best[0][2]] = best[1]
+    return tours
+
+
+def reason(travel, workers, r):
+    if r["node"] not in travel.g:
+        return "outside road graph"
+    if r.get("service", 180) <= 0:
+        return "invalid service duration"
+    pool = [w for w in workers if w.available]
+    if not pool:
+        return "no available volunteer"
+    pool = [w for w in pool if eligible(r, w)]
+    if not pool:
+        return "eligibility or safety restriction"
+    pool = [w for w in pool if w.capacity > len(w.frozen)]
+    if not pool:
+        return "no remaining capacity"
+    arrivals = [(w, travel.seconds(w.node, r["node"])) for w in pool]
+    finishes = [
+        (w, max(w.now + d, r.get("opens", 0)) + r.get("service", 180))
+        for w, d in arrivals
+        if d < 10**9
+    ]
+    if not finishes:
+        return "unreachable"
+    if all(t > r["deadline"] for w, t in finishes):
+        return "deadline or opening window"
+    if all(
+        t > r["deadline"] or t + travel.back(r["node"], w.home) > w.end
+        for w, t in finishes
+    ):
+        return "return or shift limit"
+    return "not selected within candidate routes"
+
+
 def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty=120):
     start = time.perf_counter()
     fixed = [i for w in workers for i in w.frozen]
@@ -181,12 +260,14 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
         raise ValueError("Fallback rejected")
     status = mode
     if mode == "solver":
+        commitments = build("broadcast", 0)
         choices = [
             fallback,
             build("urgent-nearest", 0),
             build("priority", len(workers) // 2),
             build("urgent-nearest", len(workers) // 2),
-            build("broadcast", 0),
+            commitments,
+            insertion(travel, workers, rows, commitments),
         ]
         model = cp_model.CpModel()
         picks = []
@@ -236,11 +317,18 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
                 routes = candidate
                 status = "CP-SAT route selection"
     ids = [[x["id"] for x in route] for route in routes]
+    current = {i: (k, j) for k, seq in enumerate(ids) for j, i in enumerate(seq)}
     missed = sorted(set(rows) - {i for seq in ids for i in seq})
     return {
         "routes": routes,
         "engine": status,
         "unassigned": missed,
+        "reasons": {i: reason(travel, workers, rows[i]) for i in missed},
+        "diff": [
+            {"id": i, "before": old.get(i), "after": current.get(i)}
+            for i in sorted(old.keys() | current.keys())
+            if old.get(i) != current.get(i)
+        ],
         "urgent_unassigned": [i for i in missed if rows[i].get("help")],
         "churn": changes(previous, ids),
         "elapsed": time.perf_counter() - start,

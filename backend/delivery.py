@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .providers import bind, digest, DeliveryStatus, reconcile
+from .providers import DeliveryStatus, bind, digest, reconcile
 
 
 @dataclass(frozen=True, repr=False)

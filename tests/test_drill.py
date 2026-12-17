@@ -46,7 +46,10 @@ def test_flow(client):
     assert post(c, o, "plan", 3).is_success
     assert post(c, o, "approve", 4).status_code == 409
     assert post(c, o, "approve", 4, reviewed=True).is_success
-    assert post(c, w, "Reached", 5).is_success
+    stops = c.get("/api/v1/inbox", headers=w).json()["data"]["route"]
+    assert 0 in [stop["id"] for stop in stops]
+    assert post(c, w, "Reached", 5, target=stops[1]["id"]).status_code == 403
+    assert post(c, w, "Reached", 5, target=stops[0]["id"]).is_success
     assert post(c, o, "closure", 6).is_success
     assert post(c, o, "approve", 6, reviewed=True).status_code == 409
     assert c.get("/api/v1/inbox", headers=w).json()["data"]["rows"] == []
