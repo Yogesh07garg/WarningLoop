@@ -89,6 +89,37 @@ def run():
         "batchItemFailures": [{"itemIdentifier": "2"}]
     }
     assert db.scan(TableName=table)["Count"] == len(items) + 1
+
+    def submit(revision=2):
+        identifier = str(uuid.uuid4())
+        headers = {"idempotency-key": identifier, "if-match": str(revision)}
+        cloud.jobs(
+            db, table, "/api/v1/jobs", "POST", headers, "coordinator", "test", revision
+        )
+        return identifier
+
+    cancelled = submit()
+    path = "/api/v1/jobs/" + cancelled
+    for role in ("household", "volunteer"):
+        try:
+            cloud.jobs(db, table, path, "GET", {}, role, "test", 2)
+        except HTTPException as exc:
+            assert exc.status_code == 403
+        else:
+            raise AssertionError
+    old = cloud.current_job(db, table, cancelled)
+    cloud.jobs(db, table, path + "/cancel", "POST", {}, "coordinator", "test", 2)
+    assert not cloud.transition(db, table, old, "succeeded", pointer)
+    assert cloud.execute(db, table, cancelled)
+    stale = submit(1)
+    assert cloud.execute(db, table, stale)
+    assert cloud.current_job(db, table, stale)["phase"]["S"] == "stale"
+    expired = submit()
+    row = cloud.current_job(db, table, expired)
+    row["deadline"] = cloud.number(1)
+    db.put_item(TableName=table, Item=row)
+    assert cloud.current_job(db, table, expired)["phase"]["S"] == "failed"
+    print("Cancellation fence, role denial, stale and timeout passed")
     from backend.drill import plan, road_seed, valid
 
     for n in (100, 500, 1000):
@@ -126,9 +157,33 @@ def run():
         }
         event["body"] = json.dumps({"reviewed": True})
         event["rawPath"] = "/api/v1/drills/current/" + action
+        if action == "plan":
+            event["rawPath"] = "/api/v1/jobs"
         result = cloud.dispatch(event, db, table)
-        assert result["version"] == version + 1
         assert cloud.dispatch(event, db, table) == result
+        if action in ("plan", "closure"):
+            identifier = result["data"].get("job") or result["data"]["id"]
+            row = cloud.current_job(db, table, identifier)
+            assert row["phase"]["S"] == "queued"
+            if action == "plan":
+                row.update(
+                    attempt=cloud.number(1), lease=cloud.number(int(time.time()) + 100)
+                )
+                running = cloud.transition(db, table, row, "running")
+                assert not cloud.execute(db, table, identifier)
+                running["lease"] = cloud.number(0)
+                cloud.transition(db, table, running, "running")
+            envelope = {
+                "messageId": "3",
+                "body": json.dumps({"dynamodb": {"NewImage": row}}),
+            }
+            assert not cloud.consume([envelope, envelope], db, table)[
+                "batchItemFailures"
+            ]
+            assert cloud.current_job(db, table, identifier)["phase"]["S"] == "succeeded"
+            if action == "closure":
+                version += 1
+        assert int(cloud.read(db, table, "STATE")["version"]["N"]) == version + 1
         current = cloud.restore(db, table, cloud.read(db, table, "STATE"))
         assert current["roads"] and len(current["rows"]) == 1000
         if action != "large":

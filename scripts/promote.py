@@ -29,7 +29,11 @@ def promote(client, image):
         return data["Code"]["ResolvedImageUri"], config["RevisionId"]
 
     try:
-        for name in ("warningloop-drill-worker", "warningloop-drill-api"):
+        for name in (
+            "warningloop-drill-planner",
+            "warningloop-drill-worker",
+            "warningloop-drill-api",
+        ):
             old, revision = inspect(name)
             if old == image:
                 continue

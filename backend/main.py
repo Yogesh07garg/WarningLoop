@@ -212,7 +212,9 @@ def update_window(s):
             del s["window"]
 
 
-def act(s, role, action, a):
+def act(s, role, action, a, optimize=None):
+    if optimize is None:
+        optimize = plan
     worker = int(role == "backup")
     if worker and "backup" not in s:
         raise HTTPException(403, "Volunteer unavailable")
@@ -241,7 +243,7 @@ def act(s, role, action, a):
             r["ack"] = True
     elif role == "coordinator":
         if action == "plan":
-            s["route"] = plan(s)
+            s["route"] = optimize(s)
             s["approved"] = False
             return
         if action == "approve":
@@ -345,7 +347,7 @@ def act(s, role, action, a):
                 member["position"] = -1 - worker
                 leg["path"][0] = member["position"]
             s["approved"] = False
-            s["route"] = plan(s)
+            s["route"] = optimize(s)
             return
         member.pop("transit", None)
         s["route"].remove(leg)
@@ -360,7 +362,7 @@ def act(s, role, action, a):
         if "window" in s:
             update_window(s)
             s["approved"] = False
-            s["route"] = plan(s)
+            s["route"] = optimize(s)
             return
         s["approved"] = bool(s["route"])
         return
@@ -368,7 +370,7 @@ def act(s, role, action, a):
         raise HTTPException(403, "Outside drill scope")
     s["approved"] = False
     if s["route"] or s.get("summary") or s.get("paused"):
-        s["route"] = plan(s)
+        s["route"] = optimize(s)
 
 
 @app.post(prefix + "/drills/current/{action}")

@@ -15,7 +15,7 @@ variable "subjects" {
 }
 locals {
   name      = "warningloop-drill"
-  functions = toset(["api", "worker"])
+  functions = toset(["api", "worker", "planner"])
   issuer    = "https://cognito-idp.${var.region}.amazonaws.com/${aws_cognito_user_pool.users.id}"
 }
 resource "aws_cognito_user_pool" "users" {
@@ -61,8 +61,8 @@ resource "aws_iam_role_policy" "fn" {
   role     = aws_iam_role.fn[each.key].id
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.function[each.key].arn}:*" },
-    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem"] : ["dynamodb:GetItem", "dynamodb:PutItem"], Resource = aws_dynamodb_table.drill.arn }
-  ], each.key == "worker" ? [{ Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = aws_sqs_queue.events.arn }] : []) })
+    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem"] : ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"], Resource = aws_dynamodb_table.drill.arn }
+  ], each.key != "api" ? [{ Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = each.key == "planner" ? aws_sqs_queue.planning.arn : aws_sqs_queue.events.arn }] : []) })
 }
 resource "aws_lambda_function" "fn" {
   for_each                       = local.functions
@@ -71,7 +71,7 @@ resource "aws_lambda_function" "fn" {
   package_type                   = "Image"
   image_uri                      = var.image_uri
   architectures                  = ["x86_64"]
-  timeout                        = 25
+  timeout                        = each.key == "planner" ? 90 : 25
   memory_size                    = 1024
   reserved_concurrent_executions = 2
   environment {
@@ -94,7 +94,7 @@ resource "aws_iam_role_policy" "pipe" {
   role = aws_iam_role.pipe.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Action = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"], Resource = aws_dynamodb_table.drill.stream_arn },
-    { Effect = "Allow", Action = ["sqs:SendMessage"], Resource = [aws_sqs_queue.events.arn, aws_sqs_queue.dead.arn] }
+    { Effect = "Allow", Action = ["sqs:SendMessage"], Resource = [aws_sqs_queue.planning.arn, aws_sqs_queue.events.arn, aws_sqs_queue.dead.arn] }
   ] })
 }
 resource "aws_pipes_pipe" "audit" {
@@ -142,7 +142,7 @@ resource "aws_apigatewayv2_integration" "fn" {
   payload_format_version = "2.0"
 }
 resource "aws_apigatewayv2_route" "api" {
-  for_each           = toset(["GET /api/v1/inbox", "POST /api/v1/drills/current/{action}"])
+  for_each           = toset(["POST /api/v1/jobs", "GET /api/v1/jobs/{job}", "POST /api/v1/jobs/{job}/cancel", "GET /api/v1/inbox", "POST /api/v1/drills/current/{action}"])
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.key
   target             = "integrations/${aws_apigatewayv2_integration.fn.id}"
