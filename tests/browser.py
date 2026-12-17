@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.get_by_text("Pending · help", exact=False).first.wait_for()
     h.get_by_label("Assistance type").select_option("Warm clothing")
     h.get_by_text("Request help").click()
-    h.wait_for_function("document.body.innerText.split('Pending · help').length >= 3")
+    h.get_by_text("Pending · help", exact=False).nth(1).wait_for()
     h.reload()
     h.get_by_text("Pending · help", exact=False).first.wait_for()
     h.context.set_offline(False)
@@ -199,11 +199,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Delhi / 1,000 households").click()
     c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()
     c.get_by_label("Filter households").select_option("All")
-    c.wait_for_function("document.querySelectorAll('.household-marker').length===1000")
+    c.locator(".household-marker").nth(999).wait_for(state="attached")
     assert c.locator("[data-household]").count() == 1000
     assert c.evaluate("document.documentElement.scrollWidth<=innerWidth")
     c.get_by_label("Filter households").select_option("Outstanding")
-    c.wait_for_function("document.querySelectorAll('.household-marker').length<1000")
+    c.locator(".household-marker").nth(999).wait_for(state="detached")
     assert (
         c.locator("[data-household]").count() == c.locator(".household-marker").count()
     )

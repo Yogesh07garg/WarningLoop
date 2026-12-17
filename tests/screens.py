@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     def page(role, width):
         p = browser.new_page(viewport={"width": width, "height": 820})
         p.set_default_timeout(8000)
+        p.on("pageerror", lambda err: print(err.name, err.message[:120], flush=True))
         p.goto("http://127.0.0.1:18092")
         p.get_by_text(role, exact=True).click()
         p.locator("fieldset").wait_for()
@@ -59,6 +60,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 p.locator(".leaflet-container").first.evaluate(
                     "el=>el.scrollIntoView({block:'center'})"
                 )
+                p.locator(".delhi-streets").first.wait_for()
                 p.wait_for_timeout(600)
             p.screenshot(path=f"evidence/private/{sys.argv[1]}-{role}-{width}.png")
             print(

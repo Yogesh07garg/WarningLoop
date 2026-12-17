@@ -13,6 +13,10 @@ Student verification is participant-confirmed complete. No repeat verification r
 
 ## Private Android rehearsal
 
+Use scripts/start.ps1 in a clean terminal with no provider credentials. It now uses rehearsal.db. Keep warning.db untouched. With adb installed run scripts/android.ps1 in a second terminal to record private manual observations. Use either adb or Chrome forwarding. Never activate both on the same port.
+
+For the offline step, queue two distinct requests before reloading. Verify both survive a tab reopen and synchronize once in order. Interrupt the response after server commit if possible, then verify one effect on retry. Mark that case unverified if the interruption cannot be demonstrated. After reconnect, test TalkBack reading order, focus after sync errors, large text and landscape. Check Hindi and English speech against the transcript with a fluent listener. Leave unobserved checks as U.
+
 1. On a trusted PC, use only the localhost server from scripts/start.ps1. Verify the phone and PC are under your control. Enable Developer options on Android by tapping Build number seven times, enable USB debugging, connect by data cable and accept the fingerprint for this PC only.
 2. In desktop Chrome open chrome://inspect/#devices. Enable USB device discovery. Under Port forwarding add device port 8091 and target localhost:8091, enable forwarding, then open http://localhost:8091/ on the phone. [Chrome USB forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server). An alternative with installed Android platform tools is adb reverse tcp:8091 tcp:8091. Never bind to 0.0.0.0 or publish a tunnel. A plain HTTP LAN address is unsuitable for this secure-context test.
 3. Inspect the phone tab from Chrome. Confirm window.isSecureContext and navigator.serviceWorker.controller after one reload. Check install or Add to Home screen if offered. No installation claim until observed.

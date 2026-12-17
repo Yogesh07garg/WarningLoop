@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
+import { api } from "./identity";
 import "leaflet/dist/leaflet.css";
 type Pair = [number, number];
 export function Roads({
+  roadToken,
   token,
   points,
   lines,
@@ -10,7 +12,24 @@ export function Roads({
   token?: string;
   points: { point?: Pair; id: number }[];
   lines: Pair[][];
+  roadToken: string;
 }) {
+  const [streets, setStreets] = useState<Pair[][]>();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(api + "streets", {
+      signal: controller.signal,
+      headers: { Authorization: "Bearer " + roadToken },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        setStreets((await response.json()).data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStreets([]);
+      });
+    return () => controller.abort();
+  }, [roadToken]);
   const [layer, showLayer] = useState<GeoJSON.FeatureCollection>();
   const [error, showError] = useState("");
   async function toggle() {
@@ -34,9 +53,14 @@ export function Roads({
     points.map((p) => [p.id, p.point]),
     lines,
     points[0]?.point,
+    streets?.length,
   ]);
   useEffect(() => {
-    const map = L.map(ref.current!, { attributionControl: false });
+    // A fast street response can arrive before the first household bounds.
+    const map = L.map(ref.current!, { attributionControl: false }).setView(
+      [28.63, 77.21],
+      13,
+    );
     L.control
       .attribution({ prefix: false })
       .addAttribution(
@@ -72,6 +96,16 @@ export function Roads({
     if (group.getBounds().isValid())
       map.fitBounds(group.getBounds(), { padding: [18, 18], maxZoom: 16 });
     else map.setView([28.63, 77.21], 13);
+    if (streets?.length)
+      L.polyline(streets, {
+        className: "delhi-streets",
+        interactive: false,
+        color: "#a6b6bd",
+        opacity: 0.9,
+        weight: 1.6,
+      })
+        .addTo(map)
+        .bringToBack();
     return () => {
       map.remove();
     };
@@ -103,13 +137,19 @@ export function Roads({
         </aside>
       )}
       <div
-        aria-label="Synthetic households and proposed paths"
+        role="region"
+        aria-label="Synthetic households and proposed paths. Use arrow keys to pan and plus or minus to zoom."
         ref={ref}
         style={{ height: 300, background: "#eef3ed" }}
       />
       <p>
+        {streets?.length
+          ? "Grey · Delhi road network. "
+          : streets
+            ? "Street layer unavailable. "
+            : "Loading streets. "}
         Amber dots · synthetic households. Blue lines · modeled road paths. No
-        background tiles or live traffic.
+        live traffic.
       </p>
     </>
   );
@@ -123,7 +163,7 @@ export function GPS({ token, version }: { token?: string; version: number }) {
     if (sharing.current && token) {
       sharing.current = false;
       report("Stopping share. Server expiry within 30 seconds.");
-      fetch("/api/v1/position", {
+      fetch(api + "position", {
         method: "DELETE",
         keepalive: true,
         headers: { Authorization: "Bearer " + token },
@@ -142,7 +182,7 @@ export function GPS({ token, version }: { token?: string; version: number }) {
     }
     sharing.current = true;
     try {
-      const res = await fetch("/api/v1/position", {
+      const res = await fetch(api + "position", {
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,

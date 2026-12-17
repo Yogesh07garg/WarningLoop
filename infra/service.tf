@@ -121,7 +121,7 @@ resource "aws_apigatewayv2_api" "api" {
   protocol_type = "HTTP"
   cors_configuration {
     allow_origins = ["https://${aws_cloudfront_distribution.web.domain_name}"]
-    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_methods = ["GET", "POST", "DELETE", "OPTIONS"]
     allow_headers = ["authorization", "if-match", "idempotency-key", "content-type"]
   }
 }
@@ -142,7 +142,7 @@ resource "aws_apigatewayv2_integration" "fn" {
   payload_format_version = "2.0"
 }
 resource "aws_apigatewayv2_route" "api" {
-  for_each           = toset(["POST /api/v1/jobs", "GET /api/v1/jobs/{job}", "POST /api/v1/jobs/{job}/cancel", "GET /api/v1/inbox", "POST /api/v1/drills/current/{action}"])
+  for_each           = toset(["GET /api/v1/streets", "GET /api/v1/position", "POST /api/v1/position", "DELETE /api/v1/position", "POST /api/v1/jobs", "GET /api/v1/jobs/{job}", "POST /api/v1/jobs/{job}/cancel", "GET /api/v1/inbox", "POST /api/v1/drills/current/{action}"])
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.key
   target             = "integrations/${aws_apigatewayv2_integration.fn.id}"

@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from .drill import seed, valid
-from .main import Action, act, reply, scoped
+from .main import Action, CoarseFix, act, check_share, reply, scoped
 from .roads import SOURCE
 
 
@@ -140,10 +140,16 @@ def dispatch(event, db, table):
     role, subject = authenticate(headers.get("authorization", ""))
     path = event["rawPath"]
     method = event["requestContext"]["http"]["method"]
+    if path == "/api/v1/streets" and method == "GET":
+        from .main import street_layer
+
+        return street_layer(role)
     state = read(db, table, "STATE")
     version = int(state["version"]["N"]) if state else 1
     if path.startswith("/api/v1/jobs"):
         return jobs(db, table, path, method, headers, role, subject, version)
+    if path == "/api/v1/position":
+        return position(db, table, state, version, role, method, headers, event)
     body = restore(db, table, state)
     roads_enabled = bool(os.getenv("WARNINGLOOP_OSM")) and SOURCE.is_file()
     if path == "/api/v1/inbox" and method == "GET":
@@ -156,7 +162,9 @@ def dispatch(event, db, table):
             if role == "coordinator":
                 job = read(db, table, "JOB#" + pending)
                 body["replanStatus"] = (
-                    current_job(db, table, pending)["phase"]["S"] if job else "expired"
+                    current_job(db, table, pending, reconcile=True)["phase"]["S"]
+                    if job
+                    else "expired"
                 )
         return scoped(body, role, version)
     if not path.startswith("/api/v1/drills/current/") or method != "POST":
@@ -331,6 +339,8 @@ def insert_job(table, identifier, revision):
         "revision": number(revision),
         "attempt": number(0),
         "phase": {"S": "queued"},
+        "dispatchAfter": number(now + 120),
+        "recoveries": number(0),
         "deadline": number(now + 1800),
         "expires": number(now + 604800),
         "token": {"S": str(uuid.uuid4())},
@@ -383,7 +393,7 @@ def transition(db, table, row, phase, pointer=None):
     return updated
 
 
-def current_job(db, table, identifier):
+def current_job(db, table, identifier, *, reconcile=False):
     row = read(db, table, "JOB#" + identifier)
     if not row:
         raise HTTPException(404, "Unknown job")
@@ -393,6 +403,17 @@ def current_job(db, table, identifier):
         return transition(db, table, row, "failed") or read(
             db, table, "JOB#" + identifier
         )
+    # Coordinator polling can republish a lost stream delivery. Workers never
+    # redispatch themselves. A token race with cancellation or claim must lose.
+    if reconcile and row["phase"]["S"] in ("queued", "running"):
+        now = int(time.time())
+        due = max(int(row.get(k, number(0))["N"]) for k in ("dispatchAfter", "lease"))
+        count = int(row.get("recoveries", number(0))["N"])
+        if now >= due and count < 2 and int(row["attempt"]["N"]) < 3:
+            row.update(dispatchAfter=number(now + 180), recoveries=number(count + 1))
+            return transition(db, table, row, "queued") or read(
+                db, table, "JOB#" + identifier
+            )
     return row
 
 
@@ -423,6 +444,8 @@ def jobs(db, table, path, method, headers, role, subject, version):
         row = current_job(db, table, identifier)
         if row.get("owner", {"S": subject}) != {"S": subject}:
             raise HTTPException(404, "Unknown job")
+        if method == "GET":
+            row = current_job(db, table, identifier, reconcile=True)
         if method == "POST" and row["phase"]["S"] in ("queued", "running"):
             if not transition(db, table, row, "cancelled"):
                 raise HTTPException(409, "Job changed")
@@ -494,3 +517,83 @@ def consume(records, db, table):
             print(encoded({"failure": type(exc).__name__}))
         failed.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failed}
+
+
+def position(db, table, state, version, role, method, headers, event):
+    # TTL is a cleanup aid. Enforce visibility independently on every read.
+    volunteers = ("volunteer", "backup")
+    if method == "GET":
+        if role != "coordinator":
+            raise HTTPException(403, "Coordinator required")
+        visible = {}
+        for worker in volunteers:
+            row = read(db, table, "FIX#" + worker)
+            if row and "body" in row and row["revision"] == number(version):
+                fix = json.loads(row["body"]["S"])
+                if time.time() * 1000 - fix["observed"] < 30000:
+                    visible[worker] = fix
+        if state != read(db, table, "STATE"):
+            raise HTTPException(409, "Assignment changed")
+        return reply(visible, version)
+    if role not in volunteers:
+        raise HTTPException(403, "Volunteer only")
+    slot = key("FIX#" + role)
+    if method == "DELETE":
+        # A tombstone blocks late arrival of an in-flight share, including clock skew.
+        now = int(time.time())
+        db.put_item(
+            TableName=table,
+            Item={
+                **slot,
+                "stamp": number((now + 2) * 1000),
+                "expires": number(now + 35),
+            },
+        )
+        return {"stopped": True}
+    if method != "POST":
+        raise HTTPException(405, "Invalid method")
+    raw = event.get("body") or ""
+    if len(raw) > 1024:
+        raise HTTPException(413, "Oversized observation")
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw, validate=True)
+    fix = CoarseFix.model_validate_json(raw)
+    check_share(restore(db, table, state), role, version, int(headers["if-match"]), fix)
+    item = {
+        **slot,
+        "body": {"S": encoded({**fix.model_dump(), "revision": version})},
+        "revision": number(version),
+        "stamp": number(fix.observed),
+        "expires": number(fix.observed // 1000 + 31),
+    }
+    try:
+        db.transact_write_items(
+            TransactItems=[
+                {
+                    "ConditionCheck": {
+                        "TableName": table,
+                        "Key": key("STATE"),
+                        "ConditionExpression": "#v=:v",
+                        "ExpressionAttributeNames": {"#v": "version"},
+                        "ExpressionAttributeValues": {":v": number(version)},
+                    }
+                },
+                {
+                    "Put": {
+                        "TableName": table,
+                        "Item": item,
+                        "ConditionExpression": "attribute_not_exists(pk) OR #s < :s",
+                        "ExpressionAttributeNames": {"#s": "stamp"},
+                        "ExpressionAttributeValues": {":s": item["stamp"]},
+                    }
+                },
+            ]
+        )
+    except db.exceptions.TransactionCanceledException as exc:
+        if any(
+            r.get("Code") == "ConditionalCheckFailed"
+            for r in exc.response.get("CancellationReasons", [])
+        ):
+            raise HTTPException(409, "Assignment or observation changed") from exc
+        raise
+    return reply({"shared": True}, version)

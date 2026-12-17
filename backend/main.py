@@ -157,6 +157,28 @@ def inbox(authorization: str = Header("")):
     return scoped(json.loads(body), role, v)
 
 
+@app.get(prefix + "/streets")
+def streets(authorization: str = Header("")):
+    return street_layer(identity(authorization))
+
+
+def street_layer(role):
+    if role not in ("coordinator", "volunteer", "backup"):
+        raise HTTPException(403, "Outreach roles only")
+    try:
+        graph = delhi()
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Road asset unavailable") from exc
+    return reply(
+        [
+            [graph.nodes[a]["point"], graph.nodes[b]["point"]]
+            for a, b in graph.edges
+            if a < b or not graph.has_edge(b, a)
+        ],
+        1,
+    )
+
+
 def scoped(s, role, v):
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
@@ -699,6 +721,23 @@ class CoarseFix(BaseModel):
     consent: Literal[True]
 
 
+def check_share(state, role, revision, expected, fix):
+    if role not in ("volunteer", "backup"):
+        raise HTTPException(403, "Volunteer only")
+    if (
+        revision != expected
+        or not state["approved"]
+        or state.get("pendingPlan")
+        or state.get("paused")
+        or not assigned(state, int(role == "backup"))
+    ):
+        raise HTTPException(409, "Assignment changed")
+    age = time.time() - fix.observed / 1000
+    if not -1 <= age < 30:
+        raise HTTPException(422, "Stale observation")
+    return age
+
+
 def clear_fix(role, stamp=None):
     with fix_lock:
         if stamp is None or fixes.get(role, {}).get("observed") == stamp:
@@ -716,15 +755,7 @@ def share_position(
         c.execute("BEGIN IMMEDIATE")
         v, body = c.execute("SELECT version,body FROM drill").fetchone()
         state = json.loads(body)
-        if (
-            v != if_match
-            or not state["approved"]
-            or not assigned(state, int(role == "backup"))
-        ):
-            raise HTTPException(409, "Assignment changed")
-        age = time.time() - fix.observed / 1000
-        if not -1 <= age < 30:
-            raise HTTPException(422, "Stale observation")
+        age = check_share(state, role, v, if_match, fix)
         with fix_lock:
             if fixes.get(role, {}).get("observed", 0) >= fix.observed:
                 raise HTTPException(409, "Old observation")

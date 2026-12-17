@@ -944,6 +944,7 @@ function Dashboard({ token }: { token: string }) {
               ) : null}
               {s.roads && (
                 <Roads
+                  roadToken={token}
                   token={
                     !hosted && s.role === "coordinator" ? token : undefined
                   }
@@ -1111,11 +1112,13 @@ function Dashboard({ token }: { token: string }) {
           </details>
         </>
       )}
-      {!hosted && s.role === "coordinator" && (
+      {s.role === "coordinator" && (
         <>
-          <div id="source">
-            <Source token={token} />
-          </div>
+          {!hosted && (
+            <div id="source">
+              <Source token={token} />
+            </div>
+          )}
           <button
             onClick={async () => {
               try {
@@ -1155,15 +1158,17 @@ function Dashboard({ token }: { token: string }) {
           {positions.map((line) => (
             <p key={line}>{line}</p>
           ))}
-          <div id="results">
-            <Evidence token={token} />
-          </div>
+          {!hosted && (
+            <div id="results">
+              <Evidence token={token} />
+            </div>
+          )}
         </>
       )}
       {(s.role === "volunteer" || s.role === "backup") && (
         <GPS
           key={h?.id ?? "inactive"}
-          token={!hosted && s.approved && s.route.length ? token : undefined}
+          token={s.approved && s.route.length ? token : undefined}
           version={version}
         />
       )}

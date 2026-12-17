@@ -139,3 +139,7 @@ Switches fell 2.1% in aggregate. Four improved, thirteen tied and Grid 100 seed 
 |Total|1499 / 1467|1805 / 1714|196 / 199|2328 / 2325|135300 / 135450|642534 / 655470|
 
 Longest replan in seconds 61.164
+
+## jobs23 and delhi23
+
+See [constrained runs](../evidence/jobs23.md). Separate twelve-worker solver trials and warm DynamoDB Local queue tests. No pooled timing or change to paired19 conclusions.

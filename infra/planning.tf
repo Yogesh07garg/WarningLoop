@@ -12,7 +12,7 @@ resource "aws_pipes_pipe" "planning" {
       dead_letter_config { arn = aws_sqs_queue.dead.arn }
     }
     filter_criteria {
-      filter { pattern = jsonencode({ eventName = ["INSERT"], dynamodb = { Keys = { sk = { S = [{ prefix = "JOB#" }] } } } }) }
+      filter { pattern = jsonencode({ eventName = ["INSERT", "MODIFY"], dynamodb = { Keys = { sk = { S = [{ prefix = "JOB#" }] } }, NewImage = { phase = { S = ["queued"] } } } }) }
     }
   }
   depends_on = [aws_iam_role_policy.pipe]

@@ -12,7 +12,11 @@ from itertools import pairwise
 from pathlib import Path
 
 import networkx as nx
-import psutil
+
+try:
+    import psutil
+except ModuleNotFoundError:
+    psutil = None  # Lambda image excludes desktop telemetry.
 
 from backend.allocation import Worker, solve, validate
 from backend.drill import graph, priority, seed
@@ -59,9 +63,9 @@ def metrics(g, rows, workers, routes, old=()):
         if "meters" in next(iter(g.edges(data=True)))[2]
         else None,
         "workload": [len(r) for r in routes],
-        "peak_process_bytes": getattr(
-            psutil.Process().memory_info(), "peak_wset", None
-        ),
+        "peak_process_bytes": getattr(psutil.Process().memory_info(), "peak_wset", None)
+        if psutil
+        else None,
         "schedule": [[x["id"] for x in route] for route in routes],
     }
 

@@ -16,9 +16,10 @@ from backend import cloud
 
 
 def run():
+    port = 8000 if os.getenv("DDB_SIDECAR") == "1" else 18000
     db = boto3.client(
         "dynamodb",
-        endpoint_url="http://127.0.0.1:18000",
+        endpoint_url=f"http://127.0.0.1:{port}",
         region_name="ap-south-1",
         aws_access_key_id="local",
         aws_secret_access_key="local",
@@ -99,6 +100,20 @@ def run():
         return identifier
 
     cancelled = submit()
+    lost = cloud.current_job(db, table, cancelled)
+    lost["dispatchAfter"] = cloud.number(0)
+    db.put_item(TableName=table, Item=lost)
+    with ThreadPoolExecutor(4) as pool:
+        retries = list(
+            pool.map(
+                lambda _: cloud.current_job(db, table, cancelled, reconcile=True),
+                range(4),
+            )
+        )
+    assert all(r["recoveries"] == cloud.number(1) for r in retries)
+    assert len({r["token"]["S"] for r in retries}) == 1
+    assert not cloud.transition(db, table, lost, "running")
+    print("Lost delivery: four polls, one conditional recovery, old claim fenced")
     path = "/api/v1/jobs/" + cancelled
     for role in ("household", "volunteer"):
         try:
@@ -189,9 +204,16 @@ def run():
                 "messageId": "3",
                 "body": json.dumps({"dynamodb": {"NewImage": row}}),
             }
+            started = time.perf_counter()
             assert not cloud.consume([envelope, envelope], db, table)[
                 "batchItemFailures"
             ]
+            print(
+                action,
+                "queue pair seconds",
+                round(time.perf_counter() - started, 3),
+                flush=True,
+            )
             assert cloud.current_job(db, table, identifier)["phase"]["S"] == "succeeded"
             if action == "closure":
                 version += 1
@@ -201,12 +223,57 @@ def run():
         if action != "large":
             assert valid(current)
         assert current["approved"] == (action == "approve")
+        if action == "approve":
+            verify_positions(db, table, version + 1)
     print(
         "Signed coordinator large Delhi reset, plan, approval and closure with replay passed"
     )
     print(
         "DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope."
     )
+
+
+def verify_positions(db, table, version):
+    state = cloud.read(db, table, "STATE")
+    now = int(time.time() * 1000)
+
+    def call(role, method, stamp=now):
+        body = {
+            "consent": True,
+            "latitude_cell": 0,
+            "longitude_cell": 0,
+            "observed": stamp,
+            "accuracy": 50,
+        }
+        return cloud.position(
+            db,
+            table,
+            state,
+            version,
+            role,
+            method,
+            {"if-match": str(version)},
+            {"body": json.dumps(body)},
+        )
+
+    def denied(role, method, status, stamp=now):
+        try:
+            call(role, method, stamp)
+        except HTTPException as exc:
+            assert exc.status_code == status
+        else:
+            raise AssertionError("Expected denial")
+
+    denied("household", "POST", 403)
+    denied("volunteer", "GET", 403)
+    denied("volunteer", "POST", 422, now - 31000)
+    call("volunteer", "POST")
+    denied("volunteer", "POST", 409)
+    assert "volunteer" in call("coordinator", "GET")["data"]
+    call("volunteer", "DELETE")
+    denied("volunteer", "POST", 409)
+    assert not call("coordinator", "GET")["data"]
+    print("GPS scope, age, replay and revocation verified")
 
 
 if __name__ == "__main__":
