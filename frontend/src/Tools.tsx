@@ -119,6 +119,7 @@ type Alert = {
   sent: string;
   identifier: string;
   info: {
+    matched?: number;
     language: string;
     event: string;
     severity: string;
@@ -170,6 +171,11 @@ export function Source({ token }: { token: string }) {
               </strong>
               <p>
                 {v.areas.map((x) => x.name).join(", ") || "Area unavailable"}
+              </p>
+              <p>
+                {v.matched == null
+                  ? "Geographic match unavailable"
+                  : v.matched + " synthetic points inside geometry"}
               </p>
               <p>Expires {v.expires || "unknown"}</p>
               <p>{v.description}</p>

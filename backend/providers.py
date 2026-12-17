@@ -1,0 +1,128 @@
+"""Consent-bound drill receipts. No network sends on application startup or test."""
+
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Receipt:
+    provider: str
+    recipient: str
+    token: str
+
+
+def message(provider, recipient, token):
+    text = (
+        "DRILL ONLY · Synthetic cold-wave exercise. Confirm receipt only. No dispatch."
+    )
+    if provider == "telegram":
+        return {
+            "chat_id": recipient,
+            "text": text,
+            "reply_markup": {
+                "inline_keyboard": [
+                    [{"text": "Confirm drill receipt", "callback_data": token}]
+                ]
+            },
+        }
+    if provider == "whatsapp":
+        # Session message only, after the test recipient initiates a conversation.
+        return {
+            "messaging_product": "whatsapp",
+            "to": recipient,
+            "type": "interactive",
+            "interactive": {
+                "type": "button",
+                "body": {"text": text},
+                "action": {
+                    "buttons": [
+                        {
+                            "type": "reply",
+                            "reply": {"id": token, "title": "Confirm drill"},
+                        }
+                    ]
+                },
+            },
+        }
+    raise ValueError("Unsupported provider")
+
+
+def verify(provider, secret, signature, raw):
+    if not secret or not signature or len(raw) > 65536:
+        raise ValueError("Missing authentication")
+    expected = (
+        secret
+        if provider == "telegram"
+        else "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    )
+    if not hmac.compare_digest(signature.encode(), expected.encode()):
+        raise ValueError("Signature rejected")
+    data = json.loads(raw)
+    if provider == "telegram":
+        q = data["callback_query"]
+        if (
+            q["message"]["chat"]["type"] != "private"
+            or q["from"]["id"] != q["message"]["chat"]["id"]
+        ):
+            raise ValueError("Private reply required")
+        return Receipt(provider, str(q["from"]["id"]), q["data"])
+    if provider == "whatsapp":
+        (entry,) = data["entry"]
+        (change,) = entry["changes"]
+        (msg,) = change["value"]["messages"]
+        return Receipt(provider, msg["from"], msg["interactive"]["button_reply"]["id"])
+    raise ValueError("Unknown provider")
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def bind(c, provider, recipient, version, consent=False):
+    if not consent or not recipient:
+        raise ValueError("Recorded consent required")
+    token = secrets.token_urlsafe(24)
+    payload = message(provider, recipient, token)
+    c.execute(
+        "INSERT INTO bindings VALUES(?,?,?,?,?,0)",
+        (
+            digest(token),
+            provider,
+            digest(str(recipient)),
+            version,
+            int(time.time()) + 900,
+        ),
+    )
+    return payload
+
+
+def redeem(c, receipt):
+    token = digest(receipt.token)
+    row = c.execute(
+        "SELECT version,expires,used FROM bindings WHERE token=? AND provider=? AND recipient=?",
+        (token, receipt.provider, digest(receipt.recipient)),
+    ).fetchone()
+    if not row or row[1] < time.time():
+        raise ValueError("Unknown or expired reply")
+    if row[2]:
+        return "duplicate"
+    version, body = c.execute("SELECT version,body FROM drill WHERE id=1").fetchone()
+    if row[0] != version:
+        raise ValueError("Stale binding")
+    state = json.loads(body)
+    state["rows"][0]["ack"] = True
+    from .drill import plan
+
+    state["approved"] = False
+    if state["route"] or state.get("summary"):
+        state["route"] = plan(state)
+    c.execute(
+        "UPDATE drill SET body=?,version=version+1 WHERE id=1 AND version=?",
+        (json.dumps(state), version),
+    )
+    c.execute("UPDATE bindings SET used=1 WHERE token=?", (token,))
+    return "recorded"

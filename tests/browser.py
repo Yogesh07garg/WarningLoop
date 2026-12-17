@@ -107,6 +107,12 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Approve exercise").wait_for()
     c.locator(".leaflet-container").wait_for()
     print("Delhi route and Leaflet preview loaded")
+    c.get_by_text("Load benchmarks and audit").click()
+    c.get_by_text("solver", exact=False).first.wait_for()
+    assert c.locator("progress").count() == 5
+    h.get_by_label("Drill transcript language").select_option("hi")
+    h.locator("p[lang=hi]").wait_for()
+    print("Benchmark panel and Hindi draft visible")
     browser.close()
     server.should_exit = True
     thread.join(5)

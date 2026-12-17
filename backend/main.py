@@ -4,16 +4,34 @@ import secrets
 import sqlite3
 import uuid
 from contextlib import closing
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drill import plan, priority, road_seed, seed, valid
 
 app = FastAPI()
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+)
+
+
+@app.middleware("http")
+async def privacy(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 prefix = "/api/v1"
 sessions: dict[str, str] = {}
 db = "warning.db"
@@ -32,7 +50,8 @@ def connect():
     c.executescript("""
  CREATE TABLE IF NOT EXISTS drill(id INTEGER PRIMARY KEY, version INTEGER, body TEXT);
  CREATE TABLE IF NOT EXISTS operations(actor TEXT,key TEXT,input TEXT,result TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(actor,key));
- PRAGMA user_version=1;
+ CREATE TABLE IF NOT EXISTS bindings(token TEXT PRIMARY KEY,provider TEXT,recipient TEXT,version INTEGER,expires INTEGER,used INTEGER);
+ PRAGMA user_version=2;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
     c.commit()
@@ -229,9 +248,89 @@ def change(
 def preview(authorization: str = Header("")):
     if identity(authorization) != "coordinator":
         raise HTTPException(403, "Coordinator only")
-    from .alerts import refresh
+    from .alerts import refresh, targets
 
-    return reply(refresh(), 1)
+    data = refresh()
+    with closing(connect()) as c:
+        version, body = c.execute("SELECT version,body FROM drill").fetchone()
+    rows = json.loads(body)["rows"]
+    for record in data["history"]:
+        for info in record["info"]:
+            if any(a["polygons"] or a["circles"] for a in info["areas"]) and all(
+                "point" in r for r in rows
+            ):
+                info["matched"] = sum(targets(info, r["point"]) for r in rows)
+    return reply(data, version)
+
+
+@app.get(prefix + "/audit")
+def audit(authorization: str = Header("")):
+    if identity(authorization) != "coordinator":
+        raise HTTPException(403, "Coordinator only")
+    with closing(connect()) as c:
+        rows = c.execute(
+            "SELECT actor,created,result FROM operations ORDER BY rowid DESC LIMIT 50"
+        ).fetchall()
+    return reply(
+        [
+            {"role": actor, "created": created, **json.loads(result)}
+            for actor, created, result in rows
+        ],
+        1,
+    )
+
+
+@app.get(prefix + "/benchmarks/roads01")
+def measurements(authorization: str = Header("")):
+    if identity(authorization) != "coordinator":
+        raise HTTPException(403, "Coordinator only")
+    path = Path("evidence/roads01.jsonl")
+    if not path.is_file():
+        raise HTTPException(404, "No measurement file")
+    return reply(
+        [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8-sig").splitlines()
+        ],
+        1,
+    )
+
+
+@app.post(prefix + "/webhooks/{provider}")
+async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
+    from starlette.concurrency import run_in_threadpool
+
+    from .providers import redeem, verify
+
+    secret = os.getenv(
+        "TELEGRAM_WEBHOOK_SECRET" if provider == "telegram" else "WHATSAPP_APP_SECRET"
+    )
+    if not secret:
+        raise HTTPException(503, "Channel unavailable")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 65536:
+            raise HTTPException(413, "Payload limit")
+        raw.extend(chunk)
+    signature = request.headers.get(
+        "x-telegram-bot-api-secret-token"
+        if provider == "telegram"
+        else "x-hub-signature-256"
+    )
+    try:
+        receipt = verify(provider, secret, signature, bytes(raw))
+    except (ValueError, KeyError, TypeError, IndexError) as exc:
+        raise HTTPException(403, "Invalid reply") from exc
+
+    def commit():
+        with closing(connect()) as c, c:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                return {"outcome": redeem(c, receipt)}
+            except (AttributeError, ValueError) as exc:
+                raise HTTPException(409, "Invalid or stale binding") from exc
+
+    return await run_in_threadpool(commit)
 
 
 if os.path.isdir("frontend/dist"):

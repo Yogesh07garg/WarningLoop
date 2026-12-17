@@ -1,0 +1,2 @@
+{'attempt': 1797479672.917514, 'stale': False, 'status': 'One linked CAP sampled', 'responses': [200, 304], 'checked': 1797479673.2785234}
+2026-12-17T07:36:35+05:30 Unknown reference 564232032b157922d10513390d215280ed30b6026b1143374541767c05d9a4d1 ['Dense Fog']

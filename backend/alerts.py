@@ -136,7 +136,7 @@ def targets(info, location):
 
 
 def lifecycle(records, now):
-    unique = {}
+    unique: dict[tuple, dict] = {}
     for a in records:
         k = tuple(a["key"])
         if k in unique and unique[k]["digest"] != a["digest"]:

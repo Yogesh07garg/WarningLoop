@@ -1,3 +1,4 @@
+import { Evidence } from "./Evidence";
 import { GPS, Roads, Source } from "./Tools";
 import { queue, save, snapshot, sync, pending, discard } from "./offline";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
@@ -219,9 +220,14 @@ function Dashboard({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  const warning = s?.roads
-    ? baseWarning.replace("Lucknow", "Delhi")
-    : baseWarning;
+  const [hindi, setHindi] = useState(false);
+  const warning = hindi
+    ? "यह एक अभ्यास है। " +
+      (s?.roads ? "दिल्ली" : "लखनऊ") +
+      " में शीत लहर का अभ्यास। संदेश मिलने की पुष्टि करें या सहायता माँगें। कोई आपातकालीन सेवा नहीं भेजी जाएगी।"
+    : s?.roads
+      ? baseWarning.replace("Lucknow", "Delhi")
+      : baseWarning;
   if (!s) return <main>{error || "Opening drill…"}</main>;
   const rows = s.rows,
     h = rows[0],
@@ -282,14 +288,30 @@ function Dashboard({ token }: { token: string }) {
         {s.role === "household" ? (
           <article>
             <h2>{label(h.id)} · Warning inbox</h2>
-            <p>{warning}</p>
+            <select
+              aria-label="Drill transcript language"
+              value={hindi ? "hi" : "en"}
+              onChange={(e) => {
+                window.speechSynthesis?.cancel();
+                setHindi(e.target.value === "hi");
+              }}
+            >
+              <option value="en">English</option>
+              <option value="hi">हिन्दी · drill draft</option>
+            </select>
+            {hindi && (
+              <p>Unreviewed rehearsal copy · no official instructions</p>
+            )}
+            <p lang={hindi ? "hi" : "en"}>{warning}</p>
             {"speechSynthesis" in window && (
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => {
                     speechSynthesis.cancel();
                     speechSynthesis.speak(
-                      new SpeechSynthesisUtterance(warning),
+                      Object.assign(new SpeechSynthesisUtterance(warning), {
+                        lang: hindi ? "hi-IN" : "en-IN",
+                      }),
                     );
                   }}
                 >
@@ -524,7 +546,12 @@ function Dashboard({ token }: { token: string }) {
           </>
         )}
       </fieldset>
-      {s.role === "coordinator" && <Source token={token} />}
+      {s.role === "coordinator" && (
+        <>
+          <Source token={token} />
+          <Evidence token={token} />
+        </>
+      )}
       {s.role === "volunteer" && <GPS />}
     </main>
   );
