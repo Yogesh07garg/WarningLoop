@@ -1,9 +1,11 @@
 """Local rehearsal only. Grid travel times are synthetic seconds."""
 
-import itertools
 import random
 
 import networkx as nx
+
+from .allocation import Worker, solve, validate
+from .roads import Travel, block, delhi
 
 
 def seed(number: int = 17, count: int = 100):
@@ -67,55 +69,73 @@ def graph(closed):
     return g
 
 
+def road_seed(number):
+    s = seed(number)
+    g = delhi()
+    nodes = sorted(max(nx.strongly_connected_components(g), key=len))
+    home, *destinations = random.Random(number).sample(nodes, 101)
+    for row, node in zip(s["rows"], destinations, strict=True):
+        row.update(node=node, point=g.nodes[node]["point"])
+    s.update(roads=True, position=home, home=home, segment=[home, next(iter(g[home]))])
+    return s
+
+
+def snapshot(s):
+    g = (
+        block(delhi(), s["segment"] if s["closed"] else None)
+        if s.get("roads")
+        else graph(s["closed"])
+    )
+    pending = {r["id"]: r for r in s["rows"] if priority(r, s["clock"])}
+    started = s.get("started")
+    frozen = (started,) if started in pending else ()
+    worker = Worker(
+        s["position"],
+        s["clock"],
+        s.get("home", 0),
+        capacity=8 - s.get("completed", 0),
+        available=s["available"],
+        frozen=frozen,
+    )
+    return g, [worker], pending
+
+
 def plan(state):
-    g = graph(state["closed"])
-    node = state["position"]
-    t = state["clock"]
-    route = []
-    if not state["available"]:
-        return route
-    pending = [r for r in state["rows"] if priority(r, t)]
-    for r in sorted(pending, key=lambda r: (-r["score"], r["deadline"], r["id"])):
-        if len(route) >= 8:
-            break
-        try:
-            path = nx.shortest_path(g, node, r["node"], weight="seconds")
-        except nx.NetworkXNoPath:
-            continue
-        finish = t + 90 * (len(path) - 1) + 180
-        if (
-            finish <= r["deadline"]
-            and finish + nx.shortest_path_length(g, r["node"], 0, weight="seconds")
-            <= 7200
-        ):
-            route.append({"id": r["id"], "path": path, "finish": finish})
-            node, t = r["node"], finish
+    g, workers, rows = snapshot(state)
+    previous = [[x["id"] for x in state["route"]]]
+    started = state.get("started")
+    if started is not None and (
+        not state["available"]
+        or started not in rows
+        or not state["route"]
+        or not nx.is_path(g, state["route"][0]["path"])
+    ):
+        state.update(paused=True, summary=None)
+        return []
+    try:
+        result = solve(Travel(g), workers, rows, previous, budget=0.25)
+    except ValueError as exc:
+        if str(exc) != "Commitment requires review":
+            raise
+        state.update(paused=True, summary=None)
+        return []
+    route = result.pop("routes")[0]
+    if state.get("roads"):
+        for leg in route:
+            leg["geometry"] = [g.nodes[n]["point"] for n in leg["path"]]
+            leg["meters"] = round(
+                sum(
+                    g[u][v]["meters"]
+                    for u, v in zip(leg["path"], leg["path"][1:], strict=False)
+                )
+            )
+    state.update(summary=result, paused=False)
     return route
 
 
 def valid(state):
-    g = graph(state["closed"])
-    seen = set()
-    t = state["clock"]
-    node = state["position"]
-    for leg in state["route"]:
-        r = state["rows"][leg["id"]]
-        path = leg["path"]
-        if (
-            r["id"] in seen
-            or not priority(r, t)
-            or path[0] != node
-            or path[-1] != r["node"]
-            or not nx.is_path(g, path)
-        ):
-            return False
-        seen.add(r["id"])
-        t += 180 + sum(g[a][b]["seconds"] for a, b in itertools.pairwise(path))
-        if t != leg["finish"] or t > r["deadline"]:
-            return False
-        node = r["node"]
     return (
-        state["available"]
-        and 0 < len(seen) <= 8
-        and t + nx.shortest_path_length(g, node, 0, weight="seconds") <= 7200
+        bool(state["route"])
+        and not state.get("paused")
+        and validate(*snapshot(state), [state["route"]])
     )

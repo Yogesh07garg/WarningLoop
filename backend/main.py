@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .drill import plan, priority, seed, valid
+from .drill import plan, priority, road_seed, seed, valid
 
 app = FastAPI()
 prefix = "/api/v1"
@@ -94,8 +94,14 @@ def inbox(authorization: str = Header("")):
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
     if role == "household":
-        s = {"rows": s["rows"][:1], "clock": s["clock"], "categories": categories}
+        s = {
+            "roads": s.get("roads", False),
+            "rows": s["rows"][:1],
+            "clock": s["clock"],
+            "categories": categories,
+        }
     if role == "volunteer":
+        s.pop("summary", None)
         if not s["approved"]:
             s["route"] = []
         s["rows"] = [s["rows"][leg["id"]] for leg in s["route"]]
@@ -132,12 +138,28 @@ def act(s, role, action, a):
                 raise HTTPException(409, "Review safety and feasibility")
             s["approved"] = True
             return
-        if action == "closure":
+        if action == "release" and a.reviewed and s.get("paused"):
+            s.update(started=None, paused=False)
+        elif action == "closure":
+            if s.get("roads") and not s["closed"] and s["route"]:
+                path = s["route"][0]["path"]
+                if len(path) > 1:
+                    s["segment"] = path[:2]
             s["closed"] = not s["closed"]
         elif action == "advance":
             s["clock"] += 300
         elif action == "reset" and a.reviewed:
+            s.clear()
             s.update(seed(a.number))
+            return
+        elif action == "delhi" and a.reviewed:
+            try:
+                new = road_seed(a.number)
+            except (OSError, ValueError) as exc:
+                raise HTTPException(503, "Verified OSM extract unavailable") from exc
+            s.clear()
+            s.update(new)
+            return
         elif action == "fulfill" and a.reviewed and a.category in r["help"]:
             r["help"].remove(a.category)
             r["fulfilled"].append(a.category)
@@ -147,18 +169,24 @@ def act(s, role, action, a):
         s["available"] = not s["available"]
     elif (
         role == "volunteer"
-        and action in ("Reached", "Unreached")
+        and action in ("Reached", "Unreached", "start")
         and s["approved"]
         and s["route"]
         and s["route"][0]["id"] == a.target
     ):
+        if action == "start":
+            s["started"] = a.target
+            return
         leg = s["route"].pop(0)
+        s.update(started=None, completed=s.get("completed", 0) + 1)
         r["contact"] = action
         s.update(clock=leg["finish"], position=r["node"], approved=bool(s["route"]))
         return
     else:
         raise HTTPException(403, "Outside drill scope")
-    s.update(route=[], approved=False)
+    s["approved"] = False
+    if s["route"] or s.get("summary") or s.get("paused"):
+        s["route"] = plan(s)
 
 
 @app.post(prefix + "/drills/current/{action}")
@@ -195,6 +223,15 @@ def change(
             (*key, payload, json.dumps(result)),
         )
         return result
+
+
+@app.post(prefix + "/alerts/import")
+def preview(authorization: str = Header("")):
+    if identity(authorization) != "coordinator":
+        raise HTTPException(403, "Coordinator only")
+    from .alerts import refresh
+
+    return reply(refresh(), 1)
 
 
 if os.path.isdir("frontend/dist"):

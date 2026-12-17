@@ -1,0 +1,262 @@
+"""Read-only SACHET preview. Never initiates outreach."""
+
+import hashlib
+import json
+import re
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import Lock
+from xml.etree.ElementTree import ParseError
+
+import httpx
+from defusedxml.ElementTree import fromstring
+from shapely.geometry import Point, Polygon
+
+from .roads import metres
+
+BASE = "https://sachet.ndma.gov.in/cap_public_website/"
+FEED = BASE + "rss/rss_india.xml"
+CAP = BASE + "FetchXMLFile?identifier="
+NS = "{urn:oasis:names:tc:emergency:cap:1.2}"
+LOCK = Lock()
+CACHE = Path(".local/network.json")
+
+
+def instant(value):
+    d = datetime.fromisoformat(value)
+    if d.tzinfo is None:
+        raise ValueError("Timezone missing")
+    return d.astimezone(UTC)
+
+
+def point(value):
+    lat, lon = map(float, value.split(","))
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("Coordinate range")
+    return lat, lon
+
+
+def parse(raw, source):
+    if len(raw) > 2_000_000:
+        raise ValueError("Oversize CAP")
+    root = fromstring(raw, forbid_dtd=True)
+    if root.tag != NS + "alert":
+        raise ValueError("Expected CAP 1.2")
+
+    def field(n, k):
+        return (n.findtext(NS + k) or "").strip()
+
+    a = {
+        k: field(root, k)
+        for k in ["identifier", "sender", "sent", "status", "msgType", "scope"]
+    }
+    if (
+        not all(a.values())
+        or a["scope"] != "Public"
+        or a["msgType"] not in ("Alert", "Update", "Cancel")
+    ):
+        raise ValueError("Unsupported alert")
+    sent = instant(a["sent"])
+    refs = []
+    for ref in field(root, "references").split():
+        sender, identifier, stamp = ref.split(",")
+        if instant(stamp) >= sent:
+            raise ValueError("Reference time")
+        refs.append([sender, identifier, instant(stamp).isoformat()])
+    if a["msgType"] != "Alert" and not refs:
+        raise ValueError("Missing references")
+    variants = []
+    for info in root.findall(NS + "info"):
+        v = {
+            k: field(info, k)
+            for k in [
+                "language",
+                "event",
+                "severity",
+                "urgency",
+                "certainty",
+                "effective",
+                "onset",
+                "expires",
+                "description",
+                "instruction",
+                "headline",
+            ]
+        }
+        for k in ["effective", "onset", "expires"]:
+            if v[k]:
+                instant(v[k])
+        if not v["event"] or not v["severity"]:
+            raise ValueError("Incomplete info")
+        areas = []
+        for area in info.findall(NS + "area"):
+            polygons = []
+            for el in area.findall(NS + "polygon"):
+                coords = [point(pair) for pair in (el.text or "").split()]
+                if (
+                    len(coords) < 4
+                    or coords[0] != coords[-1]
+                    or not Polygon(coords).is_valid
+                ):
+                    raise ValueError("Invalid polygon")
+                polygons.append(coords)
+            circles = []
+            for el in area.findall(NS + "circle"):
+                center, radius = (el.text or "").split()
+                if not 0 <= float(radius) <= 40075:
+                    raise ValueError("Invalid radius")
+                circles.append((point(center), float(radius)))
+            areas.append(
+                {
+                    "name": field(area, "areaDesc"),
+                    "polygons": polygons,
+                    "circles": circles,
+                }
+            )
+        variants.append({**v, "areas": areas})
+    if not variants and a["msgType"] != "Cancel":
+        raise ValueError("Missing info")
+    return {
+        **a,
+        "refs": refs,
+        "info": variants,
+        "source": source,
+        "digest": hashlib.sha256(raw).hexdigest(),
+        "key": [a["sender"], a["identifier"], sent.isoformat()],
+    }
+
+
+def targets(info, location):
+    return any(
+        any(Polygon(p).covers(Point(location)) for p in a["polygons"])
+        or any(metres(center, location) <= km * 1000 for center, km in a["circles"])
+        for a in info["areas"]
+    )
+
+
+def lifecycle(records, now):
+    unique = {}
+    for a in records:
+        k = tuple(a["key"])
+        if k in unique and unique[k]["digest"] != a["digest"]:
+            raise ValueError("Conflicting revision")
+        unique[k] = a
+    replaced = {
+        tuple(ref)
+        for a in unique.values()
+        if a["status"] == "Actual" and instant(a["sent"]) <= now
+        for ref in a["refs"]
+    }
+    result = []
+    for k, a in unique.items():
+        if a["status"] != "Actual":
+            state = "Non-operational"
+        elif instant(a["sent"]) > now:
+            state = "Future"
+        elif k in replaced:
+            state = "Superseded"
+        elif a["msgType"] == "Cancel":
+            state = "Cancellation"
+        elif any(tuple(ref) not in unique for ref in a["refs"]):
+            state = "Unknown reference"
+        elif any(not i["expires"] for i in a["info"]):
+            state = "Unknown expiry"
+        elif any(instant(i["expires"]) <= now for i in a["info"]):
+            state = "Expired or mixed validity"
+        elif any(instant(i["effective"] or a["sent"]) > now for i in a["info"]):
+            state = "Pending"
+        else:
+            state = "Within validity"
+        result.append({**a, "state": state})
+    return result
+
+
+def fetch(client, url, cache):
+    old = cache.get(url, {})
+    headers = {}
+    if old.get("etag"):
+        headers["If-None-Match"] = old["etag"]
+    if old.get("modified"):
+        headers["If-Modified-Since"] = old["modified"]
+    with client.stream("GET", url, headers=headers) as r:
+        if r.status_code == 304 and old:
+            return bytes.fromhex(old["raw"]), 304
+        r.raise_for_status()
+        data = bytearray()
+        for chunk in r.iter_bytes(65536):
+            data.extend(chunk)
+            if len(data) > 2_000_000:
+                raise ValueError("Response too large")
+        cache[url] = {
+            "raw": data.hex(),
+            "etag": r.headers.get("etag"),
+            "modified": r.headers.get("last-modified"),
+        }
+        return bytes(data), r.status_code
+
+
+def refresh():
+    with LOCK:
+        stored = (
+            json.loads(CACHE.read_text())
+            if CACHE.exists()
+            else {"history": [], "cache": {}}
+        )
+        if time.time() - stored.get("attempt", 0) > 300:
+            stored.update(
+                attempt=time.time(), stale=True, status="Unavailable", responses=[]
+            )
+            try:
+                with httpx.Client(
+                    timeout=8,
+                    headers={"User-Agent": "WarningLoop/1.0 local student research"},
+                ) as client:
+                    feed, code = fetch(client, FEED, stored["cache"])
+                    stored["responses"].append(code)
+                    ids = list(
+                        dict.fromkeys(
+                            re.findall(
+                                re.escape(CAP) + r"(\d{8,22})(?!\d)",
+                                feed.decode("utf8"),
+                            )
+                        )
+                    )
+                    if not ids:
+                        raise ValueError("No CAP links")
+                    url = CAP + ids[0]
+                    raw, code = fetch(client, url, stored["cache"])
+                    stored["responses"].append(code)
+                    item = parse(raw, url)
+                    history = lifecycle([*stored["history"], item], datetime.now(UTC))
+                    stored.update(
+                        history=history[-25:],
+                        status="One linked CAP sampled",
+                        stale=False,
+                        checked=time.time(),
+                    )
+                    stored["cache"] = {
+                        k: v for k, v in stored["cache"].items() if k in (FEED, url)
+                    }
+            except (httpx.HTTPError, ParseError, ValueError) as e:
+                stored["status"] = "Unavailable · " + type(e).__name__
+            CACHE.parent.mkdir(exist_ok=True)
+            tmp = CACHE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(stored))
+            tmp.replace(CACHE)
+        return {
+            **{k: v for k, v in stored.items() if k not in ("cache", "history")},
+            "history": lifecycle(stored["history"], datetime.now(UTC)),
+        }
+
+
+if __name__ == "__main__":
+    data = refresh()
+    print({k: v for k, v in data.items() if k != "history"})
+    for item in data["history"]:
+        print(
+            item["sent"],
+            item["state"],
+            item["digest"],
+            [i["event"] for i in item["info"]],
+        )

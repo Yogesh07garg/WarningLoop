@@ -3,14 +3,14 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 
 |ID|Expected result and next test|Scope|Status|
 |---|---|---|---|
-| F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | UNVERIFIED |
-| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | UNVERIFIED |
+| F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | PARTIAL (roads01/source01) |
+| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (roads01/source01) |
 | F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PARTIAL (local01) |
 | F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (local01) |
-| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PARTIAL (local01) |
-| F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | UNVERIFIED |
-| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (local01) |
-| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (local01) |
+| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PARTIAL (roads01/source01) |
+| F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads01/source01) |
+| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (roads01/source01) |
+| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (roads01/source01) |
 | F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | UNVERIFIED |
 | F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | UNVERIFIED |
 | F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | UNVERIFIED |
@@ -22,7 +22,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F17 | Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution. | Mandatory | UNVERIFIED |
 | F18 | Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default. | Mandatory | PARTIAL (local01) |
 | F19 | Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured. | Mandatory | UNVERIFIED |
-| F20 | Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations. | Mandatory | UNVERIFIED |
+| F20 | Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations. | Mandatory | PARTIAL (roads01/source01) |
 | F21 | Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied. | Mandatory | PARTIAL (local01) |
 | F22 | Consent revoke, retention/delete, no secrets/PII in logs or public bundle, encryption configuration verified. | Mandatory | UNVERIFIED |
 | F23 | Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls. | Mandatory | PARTIAL (local01) |
