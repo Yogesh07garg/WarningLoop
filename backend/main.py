@@ -479,10 +479,19 @@ def apply_preview(c, data):
     rows = json.loads(body)["rows"]
     for record in data["history"]:
         for info in record["info"]:
-            if any(a["polygons"] or a["circles"] for a in info["areas"]) and all(
-                "point" in r for r in rows
-            ):
-                info["matched"] = sum(targets(info, r["point"]) for r in rows)
+            codes = {
+                tuple(code)
+                for area in info["areas"]
+                for code in area.get("geocodes", [])
+            }
+            verified = [
+                {tuple(code) for code in r.get("verified_codes", [])} for r in rows
+            ]
+            info["unresolved_codes"] = sorted(codes.difference(*verified))
+            info["matched"] = sum(
+                targets(info, row.get("point"), group)
+                for row, group in zip(rows, verified, strict=True)
+            )
     return reply(data, version)
 
 

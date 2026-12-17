@@ -1,0 +1,7 @@
+# cap34 · F02 local acceptance
+
+Run from root with Python 3.12 on Windows. python -m pytest -q -p no:cacheprovider tests/test_revisions.py tests/test_notices.py tests/test_extended.py tests/test_controls.py --tb=short passed 18 with a TestClient deprecation warning. Frontend build and CI mypy passed. Initial Prettier and import order failures fixed and lint rerun.
+
+Synthetic XML via MockTransport, real FastAPI role checks and disposable SQLite. An update arrived first. Fixed-origin backfill requested 00000002 then 00000001. Verified district 001 matched one opted-in synthetic record outside geometry, other namespace 002 remained unresolved. Activation changed one then zero. Cancellation survived 27 intervening samples and JSON rehydration, replay returned 409, reopened client saw only Cancelled. Additional assertions cover expiry, missing timezone, malformed XML and DTD, edge and circle inclusion, wrong namespace, missing intermediates, cancelled descendants and 120 orderings including duplicates and conflicting forks. No actual messages.
+
+Only exact verified code memberships count. No place-name guessing. A missing link can conservatively hold unrelated earlier warnings from that sender for review. Two numeric ancestor requests maximum per sample. Store fails closed above 256 distinct revisions instead of evicting cancellation evidence. No live source completeness, hosted storage capacity or administrative dataset claim.

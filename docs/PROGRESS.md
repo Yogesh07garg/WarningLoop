@@ -132,3 +132,6 @@ Next address [financial feasibility and bootstrap](APPROVAL.md) before any autho
 
 ## gate33 · 17 December 2026
 [Local runs and failures](../evidence/gate33.md), [inventory and financial hold](APPROVAL.md). F03/05/08/12 PASS, 23 mandatory PARTIAL, zero FAIL. Optional F14 PARTIAL, F13/30 unbuilt. F19/24/28 recovery and release controls advanced locally. Next test mixed DLQ attribution and safe replay, scheduled source refresh, hosted transport and parity, then road and raster licensing, device recovery, retained data and publication review. No spend, provider send, cloud change or push. Estimate 20–36 focused hours plus external review, subject to source rights and financial protection.
+
+## cap34 · F02 PASS
+[Run and limits](../evidence/cap34.md). 5 mandatory PASS, 22 PARTIAL. Next repeat F20 cold comparisons.

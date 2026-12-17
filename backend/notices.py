@@ -11,10 +11,19 @@ def reconcile(c, records, now):
     for item in items:
         if item["status"] != "Actual" or instant(item["sent"]) > now:
             continue
+        if item["state"] in (
+            "Unknown reference",
+            "Revision under review",
+            "Cancelled chain",
+        ):
+            c.execute(
+                "UPDATE notices SET status='Under review' WHERE reference=? AND status='Active'",
+                (json.dumps(item["key"]),),
+            )
         for ref in item["refs"]:
             status = "Cancelled" if item["msgType"] == "Cancel" else "Superseded"
             c.execute(
-                "UPDATE notices SET status=? WHERE reference=? AND status='Active'",
+                "UPDATE notices SET status=? WHERE reference=? AND status IN ('Active','Under review')",
                 (status, json.dumps(ref)),
             )
     return items

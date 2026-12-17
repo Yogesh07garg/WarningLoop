@@ -2,12 +2,12 @@
 
 [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-27 mandatory, 4 PASS, 23 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 5 PASS, 22 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
 |F01|Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded.|PARTIAL|source02 retrieval and expiry | gate31 simulated 304 and sustained 429 recovery passed. Confirm live conditional retrieval, source terms and provenance|
-|F02|Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning.|PARTIAL|unit18 CAP lifecycle fixtures and consented copies | Missing ancestor handling, administrative boundaries and combined end-to-end revision regression|
+|F02|Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning.|PASS|[cap34](../evidence/cap34.md) synthetic CAP through SQLite API, ancestor backfill, administrative matches and cancellation replay|Local lifecycle contract. Live coverage tracked under F01.|
 |F03|Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate.|PASS|[receipt26](PROGRESS.md) 1.970 s, independent help, 20 concurrent duplicates, stale reset and wrong target denial | Local single authorized drill household. Multi-recipient history and hosted auth remain open|
 |F04|Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy.|PARTIAL|winter-v1 unknown factors visible with zero contribution, gate31 | Qualified emergency outreach policy review|
 |F05|100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback.|PASS|guard01 90 static + 36 dynamic validated, unit18 role, infeasibility and zero-budget fallback, browser25 proposal and approval, limits02 | Local acceptance met. Hosted operation tracked under F24|

@@ -10,6 +10,7 @@ from threading import Lock
 from xml.etree.ElementTree import ParseError
 
 import httpx
+from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 from shapely.geometry import Point, Polygon
 
@@ -40,7 +41,10 @@ def point(value):
 def parse(raw, source):
     if len(raw) > 2_000_000:
         raise ValueError("Oversize CAP")
-    root = fromstring(raw, forbid_dtd=True)
+    try:
+        root = fromstring(raw, forbid_dtd=True)
+    except (DefusedXmlException, ParseError) as exc:
+        raise ValueError("Invalid CAP XML") from exc
     if root.tag != NS + "alert":
         raise ValueError("Expected CAP 1.2")
 
@@ -61,7 +65,7 @@ def parse(raw, source):
     refs = []
     for ref in field(root, "references").split():
         sender, identifier, stamp = ref.split(",")
-        if instant(stamp) >= sent:
+        if not sender or not identifier or instant(stamp) >= sent:
             raise ValueError("Reference time")
         refs.append([sender, identifier, instant(stamp).isoformat()])
     if a["msgType"] == "Alert" and refs:
@@ -182,6 +186,25 @@ def lifecycle(records, now):
             for ref in parents
         ):
             cancelled.add(k)
+    # A missing intermediate may link a cancellation to a still-visible root.
+    # Do not guess which of the sender's earlier warnings it replaces.
+    unresolved = {
+        ref[0]
+        for k in unknown
+        if unique[k]["status"] == "Actual" and instant(unique[k]["sent"]) <= now
+        for ref in unique[k]["refs"]
+    }
+    # Competing siblings are ambiguous until a single successor references both.
+    roots: dict[tuple, set] = {}
+    leaves: dict[tuple, set] = {}
+    for k, a in sorted(unique.items(), key=lambda pair: instant(pair[1]["sent"])):
+        if a["status"] != "Actual" or instant(a["sent"]) > now or k in unknown:
+            continue
+        roots[k] = set().union(*(roots[tuple(ref)] for ref in a["refs"])) or {k}
+        if k not in replaced:
+            for root in roots[k]:
+                leaves.setdefault(root, set()).add(k)
+    ambiguous = {key for group in leaves.values() if len(group) > 1 for key in group}
     result = []
     for k, a in unique.items():
         if a["status"] != "Actual":
@@ -190,12 +213,14 @@ def lifecycle(records, now):
             state = "Future"
         elif k in replaced:
             state = "Superseded"
+        elif k in unknown:
+            state = "Unknown reference"
         elif a["msgType"] == "Cancel":
             state = "Cancellation"
         elif k in cancelled:
             state = "Cancelled chain"
-        elif k in unknown:
-            state = "Unknown reference"
+        elif k in ambiguous or k[0] in unresolved:
+            state = "Revision under review"
         elif any(not i["expires"] for i in a["info"]):
             state = "Unknown expiry"
         elif any(instant(i["expires"]) <= now for i in a["info"]):
@@ -275,6 +300,34 @@ def refresh():
         return result
 
 
+def ancestors(client, item, stored):
+    """Only fetch fixed-origin numeric identifiers. Never follow CAP-supplied URLs."""
+    known = {tuple(a["key"]) for a in stored["history"]}
+    pending = list(item["refs"])
+    found = []
+    attempts = 0
+    while pending and attempts < 2:
+        ref = pending.pop(0)
+        if tuple(ref) in known or not re.fullmatch(r"[0-9]{8,22}", ref[1]):
+            continue
+        attempts += 1
+        url = CAP + ref[1]
+        try:
+            raw, code = fetch_once(client, url, {})
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                continue
+            raise
+        stored["responses"].append(code)
+        parent = parse(raw, url)
+        if parent["key"] != ref or parent["status"] != item["status"]:
+            continue
+        found.append(parent)
+        known.add(tuple(ref))
+        pending.extend(parent["refs"])
+    return found
+
+
 def refresh_snapshot(stored, *, transport=None):
     if time.time() - stored.get("attempt", 0) > 300 and time.time() >= stored.get(
         "retryAt", 0
@@ -311,9 +364,17 @@ def refresh_snapshot(stored, *, transport=None):
                 raw, code = fetch(client, url, stored["cache"])
                 stored["responses"].append(code)
                 item = parse(raw, url)
+                # Retain the sampled revision even if ancestor lookup fails.
                 history = lifecycle([*stored["history"], item], datetime.now(UTC))
+                if len(history) > 256:
+                    raise ValueError("Revision store full")
+                stored["history"] = history
+                parents = ancestors(client, item, stored)
+                history = lifecycle([*history, *parents], datetime.now(UTC))
+                if len(history) > 256:
+                    raise ValueError("Revision store full")
                 stored.update(
-                    history=history[-25:],
+                    history=history,
                     status=f"Sampled CAP {cursor + 1} of {len(ids)} links",
                     verified=item["digest"],
                     stale=False,

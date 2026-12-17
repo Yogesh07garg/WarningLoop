@@ -6,7 +6,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 |ID|Expected result and next test|Scope|Status|
 |---|---|---|---|
 | F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | PARTIAL (source02) |
-| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (unit12) |
+| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PASS (cap34) |
 | F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PASS (receipt26, local) |
 | F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (unit07) |
 | F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PASS (guard01, unit18, browser25, limits02) |
@@ -53,3 +53,5 @@ See [jobs23](../evidence/jobs23.md), [channel25](../evidence/channel25.md) and [
 
 ## receipt26
 Four mandatory passes F03, F05, F08 and F12 locally. 23 PARTIAL, 0 FAIL after the participant amendment (27 mandatory, F14 optional PARTIAL). See [receipt26](PROGRESS.md) for the acceptance evidence.
+
+cap34 adds F02. Five mandatory PASS, 22 PARTIAL, 0 FAIL.

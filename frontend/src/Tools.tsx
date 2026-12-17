@@ -368,6 +368,7 @@ type Alert = {
   identifier: string;
   info: {
     matched?: number;
+    unresolved_codes?: string[][];
     language: string;
     event: string;
     severity: string;
@@ -481,7 +482,17 @@ export function Source({ token }: { token: string }) {
               <p>
                 {v.matched == null
                   ? "Geographic match unavailable"
-                  : v.matched + " synthetic points inside geometry"}
+                  : v.matched +
+                    " synthetic matches by geometry or verified code"}
+                {v.unresolved_codes?.length ? (
+                  <span>
+                    {" "}
+                    Unresolved administrative codes:{" "}
+                    {v.unresolved_codes
+                      .map((pair) => pair.join(" / "))
+                      .join(", ")}
+                  </span>
+                ) : null}
               </p>
               <p>
                 Effective {v.effective || a.sent} · Onset{" "}
