@@ -445,6 +445,36 @@ def maintain(db, table):
     return {"checked": checked, "removed": removed}
 
 
+def source_tick(db, table):
+    """Same projection and optimistic fence as a manual preview. Never activate."""
+    from . import channel
+
+    state = read(db, table, "STATE")
+    if not state:
+        return {"source": "no drill"}
+    existing = read(db, table, "CHANNEL")
+    if existing and int(existing["expires"]["N"]) > time.time():
+        import zlib
+
+        prior = json.loads(zlib.decompress(existing["payload"]["B"])).get("source", {})
+        if time.time() - prior.get("attempt", 0) <= 300 or time.time() < prior.get(
+            "retryAt", 0
+        ):
+            return {"source": "cooldown", "stale": prior.get("stale", True)}
+    response = channel.notices(
+        db,
+        table,
+        state,
+        int(state["version"]["N"]),
+        "coordinator",
+        "/api/v1/alerts/import",
+        "POST",
+        {},
+        {},
+    )
+    return {"source": response["request_id"], "stale": response["data"]["stale"]}
+
+
 def handler(event, context):
     table = os.environ["TABLE"]
     if any(
@@ -456,7 +486,15 @@ def handler(event, context):
     if os.getenv("FUNCTION_KIND") == "maintenance":
         if event != {"task": "maintenance-v1"}:
             raise ValueError("Unexpected maintenance event")
+        start = int(os.getenv("SUPERVISED_START", "0"))
+        if not start or not start <= time.time() < start + 7200:
+            return {"outside_window": True}
         result = maintain(db, table)
+        if (
+            os.getenv("SCHEDULED_SOURCE") == "on"
+            and context.get_remaining_time_in_millis() > 18000
+        ):
+            result.update(source_tick(db, table))
         print(
             json.dumps(
                 {"event": "maintenance", "request_id": context.aws_request_id, **result}
@@ -478,7 +516,14 @@ def handler(event, context):
         status, payload = 503, {"message": "Storage unavailable"}
     print(
         json.dumps(
-            {"event": "api", "status": status, "request_id": context.aws_request_id}
+            {
+                "event": "api",
+                "status": status,
+                "request_id": context.aws_request_id,
+                "correlation": payload.get("request_id")
+                if isinstance(payload, dict)
+                else None,
+            }
         )
     )
     plain = status == 200 and isinstance(payload, str)

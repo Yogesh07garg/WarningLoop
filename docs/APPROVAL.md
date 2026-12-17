@@ -147,3 +147,21 @@ aws ssm describe-parameters --parameter-filters Key=Name,Option=BeginsWith,Value
 ~~~
 
 Compare IDs against the inventory. Access denied is not evidence of deletion. Verify empty Terraform state, expired distribution, revoked role trust, no continuing app traffic and absence of residual paid storage. Recheck Billing after processing delay. Record time, redacted identifiers, discrepancies and final invoices privately.
+
+## Supervised profile · disabled until separately authorized
+
+Set supervised_start to the approved UTC epoch only in private inputs. Use scheduled_source only after source permission. This reuses maintenance every two minutes, skips outside the two-hour window and respects source cooldown. No activation or send. A timer still invokes after the window until disabled. Neither the gateway nor storage automatically closes. enable_callback_parameters opens Telegram alone. Leave enable_optional_whatsapp false. Keep operator tokens off Lambda. The private scripts.telegram_operator entry requires separate consent and operator authorization, a verified temporary Mumbai session and only the exact telegram-token SecureString plus necessary drill table actions. No send required for this checkpoint.
+
+At T+120 min or incident, follow ownership checks above. Freeze CI and inbound callbacks, disable the verified gateway endpoint and rule, stop both Pipes and mappings, then isolate functions and distribution. Use these additional commands only after matching each ID to private state, checking each exit status and stopping on error.
+
+~~~powershell
+aws apigatewayv2 update-api --api-id $ApprovedApi --disable-execute-api-endpoint --region ap-south-1
+aws events disable-rule --name warningloop-drill-maintenance --region ap-south-1
+foreach ($id in $ApprovedAuditMapping,$ApprovedPlannerMapping) {
+  aws lambda update-event-source-mapping --uuid $id --no-enabled --region ap-south-1
+  if ($LASTEXITCODE) { throw 'Verify mapping manually' }
+  aws lambda get-event-source-mapping --uuid $id --query State --region ap-south-1
+}
+~~~
+
+Wait for Disabled on both, verify gateway denial, then complete the containment and reviewed teardown above. If containment causes drift, generate and review a fresh destroy plan. Never apply the active profile to undo containment.

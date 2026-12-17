@@ -113,6 +113,10 @@ def transact(
             c.executemany(
                 f"INSERT INTO {name} VALUES({placeholders})", snapshot.get(name, [])
             )
+        # An interrupted outbound claim cannot safely be retried.
+        c.execute(
+            "UPDATE outbox SET state='UNKNOWN' WHERE state='SENDING' AND claimed<=unixepoch()-120"
+        )
         c.execute("DELETE FROM bindings WHERE expires<=unixepoch()")
         c.execute("DELETE FROM pending_status WHERE expires<=unixepoch()")
         c.execute(

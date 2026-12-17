@@ -1,7 +1,20 @@
+variable "supervised_start" {
+  type        = number
+  default     = 0
+  description = "Approved UTC epoch seconds. Zero keeps the timer disabled."
+  validation {
+    condition     = var.supervised_start >= 0 && floor(var.supervised_start) == var.supervised_start
+    error_message = "Use whole UTC seconds."
+  }
+}
+variable "scheduled_source" {
+  type    = bool
+  default = false
+}
 resource "aws_cloudwatch_event_rule" "maintenance" {
   name                = "${local.name}-maintenance"
   schedule_expression = "rate(2 minutes)"
-  state               = "DISABLED"
+  state               = var.supervised_start > 0 ? "ENABLED" : "DISABLED"
 }
 resource "aws_cloudwatch_event_target" "maintenance" {
   rule  = aws_cloudwatch_event_rule.maintenance.name

@@ -399,6 +399,12 @@ def verify_channel(db, table, version):
             raise AssertionError("Unauthorized or stale notice accepted")
     assert call("household", "subscribe")["changed"] == 1
     with patch.object(alerts, "refresh_snapshot", sample):
+        tick = cloud.source_tick(db, table)
+        assert tick["stale"] is False and cloud.read(
+            db, table, "AUDIT#" + tick["source"]
+        )
+        assert cloud.source_tick(db, table)["source"] == "cooldown"
+        assert not call("household")["records"]
         call("coordinator", "preview")
     assert call("coordinator", "activate")["changed"] == 1
     assert call("coordinator", "activate")["changed"] == 0
