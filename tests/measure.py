@@ -1,13 +1,18 @@
 """Run from root with python -m tests.measure."""
 
+import hashlib
 import json
+import platform
 import random
 import statistics
 import time
 from dataclasses import replace
+from datetime import UTC, datetime
 from itertools import pairwise
+from pathlib import Path
 
 import networkx as nx
+import psutil
 
 from backend.allocation import Worker, solve, validate
 from backend.drill import graph, priority, seed
@@ -16,6 +21,43 @@ from backend.roads import DIGEST, Travel, block, delhi
 
 def log(**record):
     print(json.dumps(record), flush=True)
+
+
+def metrics(g, rows, workers, routes, old=()):
+    completed = {x["id"] for route in routes for x in route}
+    before = {i for route in old for i in route}
+    missing = set(rows) - completed
+    meters = 0.0
+    seconds = 0
+    for w, route in zip(workers, routes, strict=True):
+        if not route:
+            continue
+        paths = [x["path"] for x in route] + [
+            nx.shortest_path(g, route[-1]["path"][-1], w.home, weight="seconds")
+        ]
+        for path in paths:
+            for a, b in pairwise(path):
+                meters += g[a][b].get("meters", 0)
+                seconds += g[a][b]["seconds"]
+    return {
+        "common": len(before & completed),
+        "dropped": len(before - completed),
+        "new": len(completed - before),
+        "scheduled": len(completed),
+        "deadline_misses": len(missing),
+        "urgent_completed": sum(bool(rows[i]["help"]) for i in completed),
+        "weighted_completed": sum(rows[i]["score"] for i in completed),
+        "unresolved_50": sum(rows[i]["score"] >= 50 for i in missing),
+        "travel_s": seconds,
+        "travel_m": round(meters, 2)
+        if "meters" in next(iter(g.edges(data=True)))[2]
+        else None,
+        "workload": [len(r) for r in routes],
+        "peak_process_bytes": getattr(
+            psutil.Process().memory_info(), "peak_wset", None
+        ),
+        "schedule": [[x["id"] for x in route] for route in routes],
+    }
 
 
 def measure(g, n, number, real=False):
@@ -34,7 +76,15 @@ def measure(g, n, number, real=False):
     travel = Travel(g)
     if real:
         start = time.perf_counter()
-        distances = nx.single_source_dijkstra_path_length(g, home, weight="seconds")
+        distances, paths = nx.single_source_dijkstra(g, home, weight="seconds")
+        checked = []
+        for r in rows.values():
+            dest = r["node"]
+            path = paths[dest]
+            assert path[0] == home and path[-1] == dest and nx.is_path(g, path)
+            assert sum(g[a][b]["seconds"] for a, b in pairwise(path)) == distances[dest]
+            checked.append([dest, len(path) - 1, distances[dest]])
+        log(seed=number, verified_paths=checked)
         assert all(r["node"] in distances for r in rows.values())
         log(
             source=DIGEST,
@@ -45,7 +95,7 @@ def measure(g, n, number, real=False):
             seconds=time.perf_counter() - start,
         )
     for mode in ["broadcast", "fcfs", "nearest", "priority", "solver"]:
-        result = solve(travel, workers, rows, mode=mode)
+        result = solve(Travel(g), workers, rows, mode=mode)
         routes = result.pop("routes")
         assert validate(g, workers, rows, routes)
         missed = result.pop("unassigned")
@@ -65,6 +115,7 @@ def measure(g, n, number, real=False):
                 if route
             ),
             violations=0,
+            **metrics(g, rows, workers, routes),
             **result,
         )
     if real:
@@ -87,10 +138,11 @@ def measure(g, n, number, real=False):
         rows[urgent].update(help=["Heating"], deadline=7200)
         priority(rows[urgent], 0)
     for penalty in (0, 240):
-        result = solve(travel, workers, rows, old, penalty=penalty)
+        result = solve(Travel(g), workers, rows, old, penalty=penalty)
         assert validate(g, workers, rows, result["routes"])
         log(
             dynamic=True,
+            **metrics(g, rows, workers, result["routes"], old),
             seed=number,
             n=n,
             penalty=penalty,
@@ -103,6 +155,13 @@ def measure(g, n, number, real=False):
 
 
 if __name__ == "__main__":
+    log(
+        start=datetime.now(UTC).isoformat(),
+        platform=platform.platform(),
+        cpu=platform.processor(),
+        ram=psutil.virtual_memory().total,
+        code=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    )
     for n in (100, 500, 1000):
         for number in (17, 42, 91):
             measure(graph(False), n, number)
@@ -116,8 +175,16 @@ if __name__ == "__main__":
                 isolated = g.copy()
                 isolated.remove_edges_from(list(isolated.in_edges(b)))
                 assert not nx.has_path(isolated, a, b)
+                assert (
+                    g.has_edge(a, b)
+                    and block(g, None).has_edge(a, b)
+                    and not alt.has_edge(a, b)
+                )
                 log(oneway=d["edge"], alternate_edges=len(path) - 1, isolated=True)
                 break
     else:
         raise AssertionError("No alternate")
-    measure(g, 1000, 17, True)
+    for n in (100, 500, 1000):
+        for number in (17, 42, 91):
+            measure(g, n, number, True)
+    log(end=datetime.now(UTC).isoformat())
