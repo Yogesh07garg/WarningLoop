@@ -107,3 +107,35 @@ Run guard01, Windows Python, commit 9927da9. The full repeat retained all 90 sta
 The Delhi 1000 difference comes from seed 42. Against priority, the solver chose 13 additional 30-point tasks, two fewer 50-point tasks and one fewer 70-point task. Net weighted gain 220, ten extra tasks, three more unresolved at threshold 50, and 478 additional travel seconds. Both completed all 22 urgent tasks. Seeds 17 and 91 tied on weight and high-unresolved count. Preserving the original objective leaves the unfavorable threshold result visible. The slowest dynamic run was 25.416 s on Windows, seed 17 with penalty 240. It exceeds the 25 s API timeout and requires a separate worker or tighter compute controls.
 
 Run limits02 used tests/container_trial.py via stdin in three fresh network-disabled amd64 containers, 1 GiB with swap disabled, 0.58 CPU and a 25 s process alarm. Delhi 1000, 12 workers, one-second CP selection. Elapsed times 18.455, 17.604 and 18.058 s. Peak resident memory 225560, 225996 and 226692 KiB. No urgent misses. Forward rows took 12.43 to 12.83 s. Timing includes Python module imports after the alarm and excludes container launch and AWS I/O. The CPU setting is a local test choice. No AWS performance guarantee.
+
+## paired19 · retained baseline candidates
+
+Run python -m tests.measure then python scripts/paired.py evidence/paired19.jsonl. Each cell shows penalty 0 / 240. The app default remains 120. All 126 schedules and replans passed independent validation. Local elapsed times include competing desktop test workloads and do not establish Lambda headroom.
+
+Final selection already charges for changes to the worker and slot pair. Greedy ranking changed the available tours before selection. Retaining zero-penalty candidates alongside penalized ones keeps more choices while preserving frozen prefixes, validated fallback, objective floor and urgent then weighted precedence. A dropped visit is absent from the change cost. Lower switch counts among common tasks can therefore mask drops. Deterministic ranking and a single solver thread do not guarantee identical time-limited solutions.
+
+Switches fell 2.1% in aggregate. Four improved, thirteen tied and Grid 100 seed 42 worsened by eleven while gaining 40 weight. Drops rose by three and travel by 12936 seconds. Grid 500 seed 91 alone lost nine extra tasks despite sixteen fewer switches. No consistent reduction. The prior Delhi threshold analysis remains applicable.
+
+|Graph / size / seed|Switches|Slot changes|Dropped|Common|Weight|Travel s|
+|---|---:|---:|---:|---:|---:|---:|
+|Delhi 100 17|52 / 52|64 / 64|0 / 0|89 / 89|2890 / 2890|26548 / 26548|
+|Delhi 100 42|56 / 54|63 / 58|2 / 2|83 / 83|2990 / 3020|25349 / 31679|
+|Delhi 100 91|49 / 49|65 / 65|1 / 1|87 / 87|2490 / 2490|21957 / 21957|
+|Delhi 500 17|110 / 110|128 / 128|19 / 19|147 / 147|8760 / 8760|44025 / 44025|
+|Delhi 500 42|119 / 119|124 / 124|18 / 18|140 / 140|8140 / 8140|45735 / 45735|
+|Delhi 500 91|75 / 75|119 / 109|15 / 15|159 / 159|8490 / 8490|42265 / 42931|
+|Delhi 1000 17|103 / 103|129 / 129|23 / 23|144 / 144|11380 / 11380|44926 / 44926|
+|Delhi 1000 42|121 / 121|139 / 139|8 / 8|156 / 156|11220 / 11220|44071 / 44071|
+|Delhi 1000 91|113 / 113|122 / 122|26 / 26|140 / 140|11390 / 11390|38598 / 38598|
+|Grid 100 17|43 / 43|59 / 59|0 / 0|83 / 83|2730 / 2730|23400 / 23400|
+|Grid 100 42|50 / 61|56 / 64|1 / 0|84 / 85|2960 / 3000|23220 / 25020|
+|Grid 100 91|62 / 55|68 / 55|3 / 2|83 / 84|2390 / 2400|22050 / 26190|
+|Grid 500 17|59 / 59|85 / 77|22 / 16|144 / 150|8590 / 8610|41670 / 40950|
+|Grid 500 42|129 / 129|129 / 129|32 / 32|142 / 142|8700 / 8700|41490 / 41490|
+|Grid 500 91|89 / 73|114 / 83|9 / 18|160 / 151|8110 / 8140|39240 / 38340|
+|Grid 1000 17|76 / 58|102 / 70|0 / 2|162 / 160|11270 / 11290|38610 / 40230|
+|Grid 1000 42|59 / 59|88 / 88|12 / 12|158 / 158|11580 / 11580|36900 / 36900|
+|Grid 1000 91|134 / 134|151 / 151|5 / 5|167 / 167|11220 / 11220|42480 / 42480|
+|Total|1499 / 1467|1805 / 1714|196 / 199|2328 / 2325|135300 / 135450|642534 / 655470|
+
+Longest replan in seconds 61.164

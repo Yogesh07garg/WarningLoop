@@ -232,7 +232,7 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
         raise ValueError("Duplicate commitment")
     old = {i: (k, j) for k, seq in enumerate(previous) for j, i in enumerate(seq)}
 
-    def build(strategy, rotation):
+    def build(strategy, rotation, stability=penalty):
         remaining = set(rows) - set(fixed)
         tours = []
         for k in range(len(workers)):
@@ -257,7 +257,7 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
                         sec = travel.seconds(node, r["node"])
                         if strategy == "nearest":
                             return sec, i
-                        cost = sec + penalty * int(i in old and old[i] != (idx, j))
+                        cost = sec + stability * int(i in old and old[i] != (idx, j))
                         return (
                             -int(bool(r.get("help"))),
                             -(r["score"] if strategy == "priority" else 0),
@@ -307,6 +307,19 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
             relocate(travel, workers, rows, fallback),
             insertion(travel, workers, rows, commitments),
         ]
+        # Keep the zero-cost candidate pool available when stability is enabled.
+        # Otherwise a local ranking change can remove a globally better tour.
+        if old and penalty:
+            baseline = build("priority", 0, 0)
+            choices.extend(
+                [
+                    baseline,
+                    build("urgent-nearest", 0, 0),
+                    build("priority", len(workers) // 2, 0),
+                    build("urgent-nearest", len(workers) // 2, 0),
+                    relocate(travel, workers, rows, baseline),
+                ]
+            )
         model = cp_model.CpModel()
         picks = []
         visits: dict[int, list] = {}
