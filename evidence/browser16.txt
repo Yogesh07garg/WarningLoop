@@ -1,0 +1,35 @@
+Authenticated click to coordinator receipt 1.964s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\tests\browser.py", line 123, in <module>
+    c.get_by_text("V2 /", exact=False).first.wait_for()
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\sync_api\_generated.py", line 13847, in wait_for
+    self._sync(
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\locator.py", line 959, in wait_for
+    await self._frame._channel.waitForSelector(
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 394, in finish
+    raise e from None
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "%USERPROFILE%\OneDrive\Desktop\HACKATHON\.venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified
+Offline help persisted through reload and synchronized
+Stale version retained after reconnect and reload. Explicit discard verified.
+Response dropped after HTTP 200, same idempotency key retried once, queue cleared
+Delhi route and Leaflet preview loaded
+Benchmark panel and Hindi draft visible
+           ^^^^^^^^^^^^
+playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 25000ms exceeded.
+Call log:
+  - waiting for get_by_text("V2 /").first to be visible
+    48 � locator resolved to hidden <p>�</p>
+

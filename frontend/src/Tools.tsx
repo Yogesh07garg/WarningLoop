@@ -207,6 +207,7 @@ export function GPS() {
   );
 }
 type Alert = {
+  digest: string;
   state: string;
   source: string;
   sent: string;
@@ -227,6 +228,24 @@ type Alert = {
 export function Source({ token }: { token: string }) {
   const [status, set] = useState("No feed checked in this view"),
     [records, update] = useState<Alert[]>([]);
+  const [version, saveVersion] = useState(0);
+  const [result, report] = useState("");
+  async function change(action: string, digest: string) {
+    if (
+      !confirm(
+        action === "activate"
+          ? "Add this revision to matching opted-in synthetic inboxes only?"
+          : "Withdraw this revision from synthetic inboxes?",
+      )
+    )
+      return;
+    try {
+      const count = await noticeAction(token, version, action, digest);
+      report("Changed " + count + " exercise copies. No external messages.");
+    } catch {
+      report("Change rejected. Check the source again.");
+    }
+  }
   const [now, tick] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 10000);
@@ -240,7 +259,9 @@ export function Source({ token }: { token: string }) {
         headers: { Authorization: "Bearer " + token },
       });
       if (!r.ok) throw Error();
-      const { data } = await r.json();
+      const { data, version } = await r.json();
+      saveVersion(version);
+      report("");
       set(
         (data.stale ? "Stale · " : "") +
           data.status +
@@ -256,9 +277,10 @@ export function Source({ token }: { token: string }) {
   return (
     <article>
       <h2>Official source preview</h2>
-      <p>Read-only · separate from the drill · no delivery</p>
+      <p>Coordinator review / synthetic inbox only / no external delivery</p>
       <button onClick={check}>Check SACHET</button>
       <p>{status}</p>
+      <p role="status">{result}</p>
       {records.map((a) => (
         <details key={a.identifier + a.sent}>
           <summary>
@@ -269,6 +291,16 @@ export function Source({ token }: { token: string }) {
             · {a.sent}
           </summary>
           <a href={a.source}>Original CAP</a>
+          {a.state === "Within validity" && a.info.some((v) => v.matched) && (
+            <button onClick={() => change("activate", a.digest)}>
+              Activate exercise copy
+            </button>
+          )}
+          {a.info.length > 0 && (
+            <button onClick={() => change("cancel", a.digest)}>
+              Withdraw exercise copy
+            </button>
+          )}
           {a.info.map((v, i) => (
             <section key={i}>
               <strong>
@@ -292,6 +324,154 @@ export function Source({ token }: { token: string }) {
           ))}
         </details>
       ))}
+    </article>
+  );
+}
+
+export async function noticeAction(
+  token: string,
+  version: number,
+  action: string,
+  digest?: string,
+) {
+  const response = await fetch("/api/v1/notifications", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      "If-Match": String(version),
+    },
+    body: JSON.stringify({ action, digest, reviewed: true }),
+  });
+  if (!response.ok)
+    throw Error("Change unavailable. Refresh source and exercise.");
+  return (await response.json()).data.changed as number;
+}
+type Notice = {
+  id: number;
+  source: string;
+  sent: string;
+  expires: number;
+  status: string;
+  sender: string;
+  variants: {
+    event: string;
+    language: string;
+    description: string;
+    instruction: string;
+  }[];
+};
+export function Notices({
+  token,
+  version,
+}: {
+  token: string;
+  version: number;
+}) {
+  const [page, setPage] = useState<{
+    records: Notice[];
+    cursor: number | null;
+    subscribed: boolean;
+  }>();
+  const [cursor, move] = useState<number>();
+  const [warning, warn] = useState("");
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    async function read() {
+      try {
+        const r = await fetch(
+          "/api/v1/notifications" + (cursor ? "?before=" + cursor : ""),
+          { headers: { Authorization: "Bearer " + token } },
+        );
+        if (!r.ok) throw Error();
+        const { data } = await r.json();
+        if (active) {
+          setPage(data);
+          warn("");
+        }
+      } catch {
+        if (active) {
+          setPage(undefined);
+          warn("Source history offline or unavailable");
+        }
+      }
+    }
+    void read();
+    const timer = setInterval(read, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [cursor, token, revision]);
+  return (
+    <article>
+      <h2>Source history</h2>
+      <p>
+        In-app exercise copies only. Separate from cold-wave receipt. No
+        dispatch. Updates depend on coordinator source checks.
+      </p>
+      {warning && <p role="alert">{warning}</p>}
+      {page && (
+        <>
+          <button
+            onClick={async () => {
+              if (
+                !confirm(
+                  page.subscribed
+                    ? "Withdraw consent and erase this source history?"
+                    : "Allow matched public alerts in this synthetic household inbox until drill reset?",
+                )
+              )
+                return;
+              try {
+                await noticeAction(
+                  token,
+                  version,
+                  page.subscribed ? "withdraw" : "subscribe",
+                );
+                move(undefined);
+                setPage(undefined);
+                reload((v) => v + 1);
+              } catch {
+                warn("Consent change failed. Retry after refresh.");
+              }
+            }}
+          >
+            {page.subscribed
+              ? "Withdraw and erase history"
+              : "Opt in to drill copies"}
+          </button>
+          {!page.records.length && <p>No exercise copies here.</p>}
+          {page.records.map((n) => (
+            <details key={n.id}>
+              <summary>
+                {n.status === "Active" && Date.now() >= n.expires * 1000
+                  ? "Expired"
+                  : n.status}{" "}
+                / {n.variants[0].event} / {n.sent}
+              </summary>
+              <p>
+                {n.sender} / expires{" "}
+                {new Date(n.expires * 1000).toLocaleString()}
+              </p>
+              <a href={n.source}>Original CAP</a>
+              {n.variants.map((v, i) => (
+                <section key={i} lang={v.language}>
+                  <p>{v.description}</p>
+                  <p>{v.instruction}</p>
+                </section>
+              ))}
+            </details>
+          ))}
+          {page.cursor && (
+            <button onClick={() => move(page.cursor!)}>Older copies</button>
+          )}
+          {cursor && (
+            <button onClick={() => move(undefined)}>Latest copies</button>
+          )}
+        </>
+      )}
     </article>
   );
 }

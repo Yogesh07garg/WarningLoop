@@ -377,3 +377,128 @@ details summary {
 .coverage meter::-webkit-meter-optimum-value {
   background: #007773;
 }
+nav {
+  display: flex;
+  overflow: auto;
+  background: #112c44;
+  color: white;
+  padding: 10px;
+  gap: 4px;
+  border-radius: 14px;
+}
+nav a,
+nav strong {
+  white-space: nowrap;
+  padding: 12px;
+  font-size: 15px;
+}
+nav a:hover,
+nav a:focus-visible {
+  background: #215771;
+  border-radius: 8px;
+}
+nav strong {
+  color: #9ce6da;
+}
+.schematic {
+  background: #edf4f7;
+  border-radius: 12px;
+  padding: 12px;
+  color: #344d63;
+  font-size: 14px;
+}
+.schematic svg {
+  width: 100%;
+  max-height: 300px;
+}
+.personal {
+  max-width: 720px;
+}
+.personal .primary {
+  font-size: 18px;
+  min-height: 52px;
+}
+.leg {
+  border-left: 4px solid #126762;
+  background: #f2f8fa;
+  padding: 14px;
+}
+.console .counts article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  gap: 6px;
+}
+.console .counts strong {
+  font-size: 26px;
+}
+@media (min-width: 1100px) {
+  .console {
+    width: calc(100% - 304px);
+    max-width: 1480px;
+    margin: 20px 36px 80px 268px;
+  }
+  .console nav {
+    position: fixed;
+    left: 24px;
+    top: 105px;
+    width: 220px;
+    flex-direction: column;
+    max-height: 75vh;
+    padding: 14px;
+  }
+  .console #routes {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .console #controls {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .console #routes h2 {
+    margin-top: 0;
+  }
+}
+@media (max-width: 560px) {
+  .console .counts article {
+    display: block;
+    font-size: 14px;
+  }
+  .personal {
+    margin-top: 8px;
+  }
+  .personal p,
+  .personal hr,
+  .personal h2,
+  .personal small {
+    margin: 8px 0;
+  }
+  .personal p[lang] {
+    font-size: 17px;
+  }
+}
+@media (max-width: 560px) {
+  .personal .banner {
+    padding: 10px 14px;
+  }
+  .personal .banner aside,
+  .personal .banner aside strong {
+    display: inline;
+  }
+  .personal .banner aside {
+    margin-left: 6px;
+  }
+  .personal article h2 {
+    font-size: 18px;
+  }
+  .personal article:has(select) {
+    padding: 10px 14px;
+  }
+  .personal .audio {
+    justify-content: space-between;
+  }
+  .personal .audio button {
+    padding: 5px;
+  }
+}

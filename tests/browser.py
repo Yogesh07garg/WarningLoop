@@ -36,18 +36,29 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
 
     h = page("household", 360)
     c = page("coordinator", 1440)
+    h.on("dialog", lambda dialog: dialog.accept())
+    h.get_by_text("Opt in to drill copies").click()
+    h.get_by_text("Withdraw and erase history").click()
+    h.get_by_text("Opt in to drill copies").wait_for()
+    print("Household subscription and withdrawal verified")
     h.get_by_text("Request help").click()
     h.get_by_text("Open requests · Blankets").wait_for()
+    started = time.perf_counter()
     h.get_by_role("button", name="Confirm receipt").click()
     h.get_by_text("Receipt confirmed").wait_for()
     c.get_by_text("H-001 · Received", exact=False).wait_for()
+    elapsed = time.perf_counter() - started
+    print(f"Authenticated click to coordinator receipt {elapsed:.3f}s", flush=True)
+    assert elapsed < 5
     c.get_by_text("Build proposal").click()
     c.on("dialog", lambda d: d.accept())
     c.get_by_text("Approve exercise").click()
     c.get_by_text("Approved exercise").wait_for()
     w = page("volunteer", 360)
     w.get_by_text("Reached", exact=True).click()
+    c.get_by_label("Filter households").select_option("All")
     c.get_by_text("Contact · Reached").wait_for()
+    c.get_by_label("Filter households").select_option("Outstanding")
     c.get_by_text("Blankets · Record fulfillment").wait_for()
     print(
         "Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified"
@@ -74,7 +85,6 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.context.set_offline(False)
     h.get_by_text("Discard conflict").wait_for()
     h.reload()
-    h.on("dialog", lambda d: d.accept())
     h.get_by_text("Discard conflict").click()
     h.get_by_text("Local operation discarded").wait_for()
     print(
@@ -114,7 +124,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.locator("p[lang=hi]").wait_for()
     print("Benchmark panel and Hindi draft visible")
     c.get_by_text("Enable volunteer 02").click()
-    c.get_by_text("V2 /", exact=False).first.wait_for()
+    c.locator(".leg").filter(has_text="V2 /").first.wait_for()
     c.get_by_text("Approve exercise").click()
     c.get_by_text("Approved exercise").wait_for()
     backup = page("Volunteer 02", 360)
@@ -152,7 +162,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     backup.get_by_text("Mark unavailable").click()
     c.get_by_text("Volunteer 02 / Unavailable").wait_for()
     c.get_by_text("Approve exercise").wait_for()
-    assert c.get_by_text("V2 /", exact=False).count() == 0
+    assert c.locator(".leg").filter(has_text="V2 /").count() == 0
     print(
         "Second volunteer scoped Delhi route, emulated foreground GPS stop and reapproval after withdrawal verified"
     )

@@ -1,5 +1,5 @@
 import { Evidence } from "./Evidence";
-import { GPS, Roads, Source } from "./Tools";
+import { GPS, Roads, Source, Notices } from "./Tools";
 import {
   purge,
   queue,
@@ -31,10 +31,17 @@ type State = {
   role: string;
   backup?: { available: boolean };
   roads?: boolean;
+  roadAsset?: boolean;
   paused?: boolean;
   started?: number;
   summary?: {
     engine: string;
+    reasons?: Record<number, string>;
+    diff?: {
+      id: number;
+      before: [number, number] | null;
+      after: [number, number] | null;
+    }[];
     unassigned: number[];
     urgent_unassigned: number[];
     churn: number[];
@@ -47,6 +54,7 @@ type State = {
   approved: boolean;
   route: {
     id: number;
+    seconds: number;
     path: number[];
     finish: number;
     worker?: number;
@@ -71,6 +79,64 @@ async function request(path: string, options: RequestInit) {
       status: res.status,
     });
   return body;
+}
+function assignment(pair: [number, number] | null) {
+  return pair ? "V" + (pair[0] + 1) + " / stop " + (pair[1] + 1) : "Off route";
+}
+function GridMap({ state }: { state: State }) {
+  const x = (n: number) => 20 + (n % 10) * 46,
+    y = (n: number) => 16 + Math.floor(n / 10) * 23;
+  return (
+    <figure className="schematic">
+      <svg
+        viewBox="0 0 454 240"
+        role="img"
+        aria-label="Synthetic grid. Ordered stops listed below."
+      >
+        {Array.from({ length: 10 }, (_, n) => (
+          <path
+            key={n}
+            stroke="#c4d4df"
+            strokeWidth="3"
+            d={`M20 ${y(10 * n)}h414 M${x(n)} 16v207`}
+          />
+        ))}
+        {state.closed && (
+          <path
+            stroke="#ba2b24"
+            strokeWidth="6"
+            strokeDasharray="5 3"
+            d="M20 16h46"
+          />
+        )}
+        {state.route.map((l) => (
+          <polyline
+            key={l.id}
+            points={l.path.map((n) => x(n) + "," + y(n)).join(" ")}
+            fill="none"
+            stroke={l.worker ? "#7644ac" : "#065ea9"}
+            strokeWidth="4"
+          />
+        ))}
+        {state.rows
+          .filter((r) => r.pending)
+          .map((r) => (
+            <circle
+              key={r.id}
+              cx={x(r.node)}
+              cy={y(r.node)}
+              r={r.help.length ? 6 : 4}
+              fill={r.help.length ? "#b21e3c" : "#a65a08"}
+              stroke="white"
+            />
+          ))}
+      </svg>
+      <figcaption>
+        Grid schematic / shared locations overlap / amber outstanding / red
+        assistance / blue V1 / purple V2
+      </figcaption>
+    </figure>
+  );
 }
 function App() {
   const [token, setToken] = useState(
@@ -298,8 +364,27 @@ function Dashboard({ token }: { token: string }) {
     help = rows.filter((r) => r.help.length).length;
   return (
     <main className={s.role === "coordinator" ? "console" : "personal"}>
-      <small>
-        {s.role} / {time(s.clock)} IST · DRILL CLOCK
+      {s.role === "coordinator" && (
+        <nav aria-label="Operations">
+          <strong>Operations</strong>
+          {Object.entries({
+            overview: "Overview",
+            outreach: "Outreach",
+            routes: "Routes",
+            controls: "Volunteers & drill",
+            ...(hosted
+              ? {}
+              : { source: "Official alerts", results: "Benchmarks & audit" }),
+          }).map(([id, title]) => (
+            <a key={id} href={"#" + id}>
+              {title}
+            </a>
+          ))}
+        </nav>
+      )}
+      <small id="overview">
+        {s.role} / {time(s.clock)} IST · DRILL CLOCK /{" "}
+        {error ? "Sync interrupted" : "Connected"} / {items.length} queued
       </small>
       <div className="banner">
         <Snowflake size={40} />
@@ -424,19 +509,33 @@ function Dashboard({ token }: { token: string }) {
           <>
             {s.role === "coordinator" ? (
               <>
-                <div className="counts grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {["Households", "Received", "Unconfirmed", "Need help"].map(
-                    (k, i) => (
-                      <article key={k}>
-                        {k}
-                        <strong>
-                          {[rows.length, ack, rows.length - ack, help][i]}
-                        </strong>
-                      </article>
-                    ),
-                  )}
+                <div className="counts grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    "Households",
+                    "Received",
+                    "Unconfirmed",
+                    "Need help",
+                    "Reported contact",
+                    "Reported fulfilled",
+                  ].map((k, i) => (
+                    <article key={k}>
+                      {k}
+                      <strong>
+                        {
+                          [
+                            rows.length,
+                            ack,
+                            rows.length - ack,
+                            help,
+                            rows.filter((r) => r.contact === "Reached").length,
+                            rows.filter((r) => r.fulfilled.length).length,
+                          ][i]
+                        }
+                      </strong>
+                    </article>
+                  ))}
                 </div>
-                <article className="controls">
+                <article id="controls" className="controls">
                   <h2>Outreach controls</h2>
                   <div className="coverage">
                     <span>
@@ -465,7 +564,7 @@ function Dashboard({ token }: { token: string }) {
                     {s.closed ? "closed" : "open"} · Seed {s.seed}
                   </p>
                   <div className="flex gap-2 flex-wrap">
-                    {!hosted && (
+                    {(!hosted || s.roadAsset) && (
                       <>
                         <button
                           onClick={() =>
@@ -519,7 +618,7 @@ function Dashboard({ token }: { token: string }) {
                 </button>
               </article>
             )}
-            <article>
+            <article id="routes">
               {(s.role === "volunteer" || s.role === "backup") && h && (
                 <>
                   <h2 className="next">Next · {label(h.id)}</h2>
@@ -569,9 +668,25 @@ function Dashboard({ token }: { token: string }) {
                   Review paused commitment
                 </button>
               )}
+              {!s.roads && <GridMap state={s} />}
+              {s.summary?.diff?.length ? (
+                <details>
+                  <summary>
+                    Review {s.summary.diff.length} assignment changes
+                  </summary>
+                  {s.summary.diff.map((d) => (
+                    <p key={d.id}>
+                      {label(d.id)} / {assignment(d.before)} to{" "}
+                      {assignment(d.after)}
+                    </p>
+                  ))}
+                </details>
+              ) : null}
               {s.roads && (
                 <Roads
-                  token={s.role === "coordinator" ? token : undefined}
+                  token={
+                    !hosted && s.role === "coordinator" ? token : undefined
+                  }
                   points={rows.filter(
                     (r) =>
                       s.role === "volunteer" ||
@@ -592,7 +707,12 @@ function Dashboard({ token }: { token: string }) {
                         V{(l.worker ?? 0) + 1} / {label(l.id)} · finish{" "}
                         {time(l.finish)}
                       </strong>{" "}
-                      · {s.roads ? l.meters + " m" : l.path.join(" → ")}
+                      ·{" "}
+                      {s.roads
+                        ? l.meters + " m"
+                        : l.path.length - 1 + " grid links"}{" "}
+                      / {Math.ceil(l.seconds / 60)} min travel / arrival{" "}
+                      {time(l.finish - 180)}
                     </p>
                   ))}
               {s.route.length > 0 && !s.approved && (
@@ -608,7 +728,7 @@ function Dashboard({ token }: { token: string }) {
               )}
             </article>
             {s.role === "coordinator" && (
-              <article className="queue">
+              <article id="outreach" className="queue">
                 <h2>Outreach queue</h2>
                 <select
                   aria-label="Filter households"
@@ -630,7 +750,11 @@ function Dashboard({ token }: { token: string }) {
                       filter === "All" ||
                       (filter === "Help" ? r.help.length : r.pending),
                   )
-                  .sort((a, b) => b.score - a.score)
+                  .sort(
+                    (a, b) =>
+                      Number(!!b.help.length) - Number(!!a.help.length) ||
+                      b.score - a.score,
+                  )
                   .map((r) => (
                     <section data-household={r.id} key={r.id}>
                       <strong>
@@ -638,6 +762,9 @@ function Dashboard({ token }: { token: string }) {
                         Due {time(r.deadline)}
                       </strong>
                       <div>Contact · {r.contact}</div>
+                      {s.summary?.reasons?.[r.id] && (
+                        <p>Unassigned / {s.summary.reasons[r.id]}</p>
+                      )}
                       <div>
                         Priority {r.score} · {r.reasons.join(" / ")}
                       </div>
@@ -662,10 +789,17 @@ function Dashboard({ token }: { token: string }) {
           </>
         )}
       </fieldset>
+      {!hosted && s.role === "household" && (
+        <Notices token={token} version={version} />
+      )}
       {!hosted && s.role === "coordinator" && (
         <>
-          <Source token={token} />
-          <Evidence token={token} />
+          <div id="source">
+            <Source token={token} />
+          </div>
+          <div id="results">
+            <Evidence token={token} />
+          </div>
         </>
       )}
       {(s.role === "volunteer" || s.role === "backup") && (
