@@ -51,7 +51,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(f"Authenticated click to coordinator receipt {elapsed:.3f}s", flush=True)
     assert elapsed < 5
     c.get_by_text("Build proposal").click()
-    c.on("dialog", lambda d: d.accept())
+    confirmations = []
+
+    def accept_dialog(dialog):
+        confirmations.append(dialog.message)
+        dialog.accept()
+
+    c.on("dialog", accept_dialog)
     c.get_by_text("Approve exercise").click()
     c.get_by_text("Approved exercise").wait_for()
     w = page("volunteer", 360)
@@ -185,6 +191,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Hide static flood layer").click()
     c.get_by_role("button", name="Schedule closure").press("Enter")
     c.get_by_text("restricted at drill minutes", exact=False).wait_for()
+    assert "Current outbound legs affected" in confirmations[-1]
     c.get_by_role("button", name="Clear restriction", exact=False).click()
     c.get_by_role("button", name="Schedule closure").wait_for()
     print("Keyboard road schedule and cancellation")

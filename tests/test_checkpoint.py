@@ -72,3 +72,47 @@ def test_indexed_directed_matrix():
         for u in list(g)[:: max(1, len(g) // 6)]:
             expected = nx.single_source_dijkstra_path_length(g, u, weight="seconds")
             assert all(t.seconds(u, v) == expected.get(v, 10**9) for v in g)
+
+
+@pytest.mark.skipif(not SOURCE.exists(), reason="Private Delhi snapshot unavailable")
+def test_road_window_integration():
+    from itertools import pairwise
+
+    from backend.drill import valid
+
+    s = road_seed(17)
+
+    def step(name, **kw):
+        act(s, "coordinator", name, Action(**kw))
+
+    step("plan")
+    step("approve", reviewed=True)
+    edge = next(list(pair) for leg in s["route"] for pair in pairwise(leg["path"]))
+    step("schedule", segment=edge, category="Ice", delay=300, duration=300)
+    for closed in [False, True]:
+        assert s["closed"] == closed and not s["approved"] and valid(s)
+        assert all(
+            set(pair) != set(edge)
+            for leg in s["route"]
+            for pair in pairwise(leg["path"])
+        )
+        step("advance")
+    assert not s["closed"] and "window" not in s and valid(s)
+    assert snapshot(s)[0].has_edge(*edge)
+
+
+def test_disconnected_reason():
+    from backend.drill import seed
+
+    s = seed()
+    s["rows"] = [dict(s["rows"][0], node=1, deadline=7200)]
+    s["position"] = 0
+    from backend.allocation import Worker, solve
+    from backend.drill import graph, priority
+    from backend.roads import Travel
+
+    g = graph(True)
+    g.remove_edges_from(list(g.in_edges(1)))
+    priority(s["rows"][0], 0)
+    result = solve(Travel(g), [Worker(0, 0, 0)], {0: s["rows"][0]})
+    assert result["reasons"][0] == "unreachable" and result["routes"] == [[]]

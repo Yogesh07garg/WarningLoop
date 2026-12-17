@@ -648,11 +648,47 @@ function Dashboard({ token }: { token: string }) {
                         onSubmit={(event) => {
                           event.preventDefault();
                           const data = new FormData(event.currentTarget);
+                          const edge = String(data.get("edge"))
+                            .split("/")
+                            .map(Number);
+                          const crosses = (u: number, v: number) =>
+                            (u === edge[0] && v === edge[1]) ||
+                            (v === edge[0] && u === edge[1]);
+                          const affected = s.route
+                            .filter((leg) =>
+                              leg.path.some(
+                                (node, i) =>
+                                  i > 0 && crosses(leg.path[i - 1], node),
+                              ),
+                            )
+                            .map(
+                              (leg) =>
+                                "V" +
+                                ((leg.worker ?? 0) + 1) +
+                                " to " +
+                                label(leg.id),
+                            );
+                          if (
+                            !confirm(
+                              "Restrict " +
+                                edge.join(" / ") +
+                                " in both directions for " +
+                                data.get("duration") +
+                                " minutes after " +
+                                data.get("delay") +
+                                " minutes? Reason: " +
+                                data.get("reason") +
+                                ". Current outbound legs affected: " +
+                                (affected.join(", ") || "none identified") +
+                                ". Return paths and interrupted edges will also be rechecked. Approval will be cleared.",
+                            )
+                          )
+                            return;
                           send(
                             "schedule",
                             0,
                             String(data.get("reason")),
-                            false,
+                            true,
                             17,
                             {
                               segment: String(data.get("edge"))
@@ -723,14 +759,16 @@ function Dashboard({ token }: { token: string }) {
                         Proposals avoid this segment until reopening.
                       </p>
                     )}
-                    <button onClick={() => send("closure")}>
-                      {s.window
-                        ? "Clear restriction on"
-                        : s.closed
-                          ? "Reopen"
-                          : "Close"}{" "}
-                      {s.roads ? "road segment" : "link 0–1"}
-                    </button>
+                    {(!s.roads || s.closed || s.window) && (
+                      <button onClick={() => send("closure")}>
+                        {s.window
+                          ? "Clear restriction on"
+                          : s.closed
+                            ? "Reopen"
+                            : "Close"}{" "}
+                        {s.roads ? "road segment" : "link 0–1"}
+                      </button>
+                    )}
                     <button onClick={() => send("advance")}>
                       Advance 5 min
                     </button>
