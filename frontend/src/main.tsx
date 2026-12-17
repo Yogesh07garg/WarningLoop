@@ -269,6 +269,7 @@ function Dashboard({ token }: { token: string }) {
   const role = sessionStorage.getItem("drillRole") || "";
   const [items, list] = useState<Awaited<ReturnType<typeof pending>>>([]);
   const latest = useRef(0);
+  const inboxTag = useRef("");
   function apply(r: { data: State; version: number }) {
     if (r.version >= latest.current) {
       latest.current = r.version;
@@ -281,14 +282,23 @@ function Dashboard({ token }: { token: string }) {
       list(await pending(role));
       if (!navigator.onLine) throw Error("Disconnected");
       await sync(role, token);
-      const r = await request("inbox", { headers });
+      const r = await request("inbox", {
+        headers:
+          hosted && inboxTag.current
+            ? { ...headers, "X-Inbox-Tag": inboxTag.current }
+            : headers,
+      });
       if (sessionStorage.getItem("drillToken") !== token) return;
       if (hosted && r.storageScope !== sessionStorage.getItem("drillScope"))
         throw Object.assign(
           Error("Account assignment changed. Sign in again."),
           { status: 403 },
         );
-      if (r.version > latest.current) {
+      if (
+        !r.unchanged &&
+        (r.version > latest.current || (hosted && r.version === latest.current))
+      ) {
+        inboxTag.current = r.inboxTag || "";
         apply(r);
         await save(role, r);
       }
@@ -302,6 +312,7 @@ function Dashboard({ token }: { token: string }) {
       ) {
         setState(undefined);
         latest.current = 0;
+        inboxTag.current = "";
         await purge(role);
         setError(
           "Access unavailable. " +
@@ -980,7 +991,9 @@ function Dashboard({ token }: { token: string }) {
                       (filter === "Help" ? r.help.length : r.pending),
                   )}
                   lines={s.route.flatMap((l) =>
-                    l.geometry ? [l.geometry] : [],
+                    l.geometry
+                      ? [{ path: l.geometry, worker: l.worker ?? 0 }]
+                      : [],
                   )}
                 />
               )}

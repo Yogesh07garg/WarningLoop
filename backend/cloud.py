@@ -163,6 +163,13 @@ def dispatch(event, db, table):
         return jobs(db, table, path, method, headers, role, subject, version)
     if path == "/api/v1/position":
         return position(db, table, state, version, role, method, headers, event)
+    if path == "/api/v1/inbox" and method == "GET":
+        scope = hashlib.sha256(
+            encoded([table, os.environ["ISSUER"], subject, role]).encode()
+        ).hexdigest()
+        fingerprint = hashlib.sha256(encoded([scope, state]).encode()).hexdigest()
+        if headers.get("x-inbox-tag") == fingerprint:
+            return {"unchanged": True, "storageScope": scope, "version": version}
     body = restore(db, table, state)
     roads_enabled = bool(os.getenv("WARNINGLOOP_OSM")) and SOURCE.is_file()
     if path == "/api/v1/inbox" and method == "GET":
@@ -181,9 +188,10 @@ def dispatch(event, db, table):
                 )
         result = scoped(body, role, version)
         # Separate offline queues even when two accounts share the same role.
-        result["storageScope"] = hashlib.sha256(
-            encoded([table, os.environ["ISSUER"], subject, role]).encode()
-        ).hexdigest()
+        result["storageScope"] = scope
+        # A queued job changes phase independently of the drill pointer.
+        if not pending:
+            result["inboxTag"] = fingerprint
         return result
     if not path.startswith("/api/v1/drills/current/") or method != "POST":
         raise HTTPException(404, "Unknown operation")

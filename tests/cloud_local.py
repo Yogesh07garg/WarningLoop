@@ -93,7 +93,11 @@ def run():
             "requestContext": {"http": {"method": "GET"}},
             "headers": {"authorization": "Bearer " + token},
         }
-        return cloud.dispatch(request, db, table)["storageScope"]
+        full = cloud.dispatch(request, db, table)
+        request["headers"]["x-inbox-tag"] = full["inboxTag"]
+        small = cloud.dispatch(request, db, table)
+        assert small["unchanged"] and "data" not in small
+        return full["storageScope"]
 
     assert scope("resident") == scope("resident") != scope("second")
     os.environ["SUBJECTS"] = json.dumps({"resident": "household"})

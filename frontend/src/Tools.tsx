@@ -11,7 +11,7 @@ export function Roads({
 }: {
   token?: string;
   points: { point?: Pair; id: number }[];
-  lines: Pair[][];
+  lines: { path: Pair[]; worker: number }[];
   roadToken: string;
 }) {
   const [streets, setStreets] = useState<Pair[][]>();
@@ -49,6 +49,11 @@ export function Roads({
     }
   }
   const ref = useRef<HTMLDivElement>(null);
+  const [selection, selectPoint] = useState("");
+  const markers = useRef(new Map<string, L.CircleMarker>());
+  const view = useRef<L.Map | null>(null);
+  const selected = points.find((p) => String(p.id) === selection && p.point);
+  const code = (id: number) => "H-" + String(id + 1).padStart(3, "0");
   const key = JSON.stringify([
     points.map((p) => [p.id, p.point]),
     lines,
@@ -79,19 +84,28 @@ export function Roads({
           ],
         }),
       }).addTo(group);
+    view.current = map;
     points.forEach((p) => {
-      if (p.point)
-        L.circleMarker(p.point, {
+      if (p.point) {
+        const marker = L.circleMarker(p.point, {
           className: "household-marker",
           radius: 5,
           color: "#9b4800",
           fillOpacity: 0.8,
         })
-          .bindTooltip("H-" + String(p.id + 1).padStart(3, "0"))
+          .bindTooltip(code(p.id))
+          .on("click", () => selectPoint(String(p.id)))
           .addTo(group);
+        markers.current.set(String(p.id), marker);
+      }
     });
     lines.forEach((line) =>
-      L.polyline(line, { color: "#064da1" }).addTo(group),
+      L.polyline(line.path, {
+        interactive: false,
+        color: line.worker ? "#732d91" : "#064da1",
+        dashArray: line.worker ? "8 5" : undefined,
+        className: "route-worker-" + line.worker,
+      }).addTo(group),
     );
     if (group.getBounds().isValid())
       map.fitBounds(group.getBounds(), { padding: [18, 18], maxZoom: 16 });
@@ -107,11 +121,44 @@ export function Roads({
         .addTo(map)
         .bringToBack();
     return () => {
+      markers.current.clear();
+      view.current = null;
       map.remove();
     };
   }, [key, layer]);
+  useEffect(() => {
+    const marker = markers.current.get(selection);
+    if (!marker) {
+      if (selection) selectPoint("");
+      return;
+    }
+    view.current?.panTo(marker.getLatLng(), { animate: false });
+    marker.setRadius(9).bringToFront().openTooltip();
+    return () => {
+      marker.closeTooltip();
+      if (view.current?.hasLayer(marker)) marker.setRadius(5);
+    };
+  }, [selection, key, layer]);
   return (
     <>
+      {points.some((p) => p.point) && (
+        <label>
+          Locate household
+          <select
+            value={selected ? selection : ""}
+            onChange={(e) => selectPoint(e.target.value)}
+          >
+            <option value="">All visible points</option>
+            {points
+              .filter((p) => p.point)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {code(p.id)}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       {token && (
         <button onClick={toggle}>
           {layer ? "Hide static flood layer" : "Review static flood layer"}
@@ -148,8 +195,8 @@ export function Roads({
           : streets
             ? "Street layer unavailable. "
             : "Loading streets. "}
-        Amber dots · synthetic households. Blue lines · modeled road paths. No
-        live traffic.
+        Amber dots · synthetic households. Solid blue · V1. Dashed purple · V2.
+        Modeled routes only. No live traffic.
       </p>
     </>
   );

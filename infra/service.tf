@@ -122,7 +122,7 @@ resource "aws_apigatewayv2_api" "api" {
   cors_configuration {
     allow_origins = ["https://${aws_cloudfront_distribution.web.domain_name}"]
     allow_methods = ["GET", "POST", "DELETE", "OPTIONS"]
-    allow_headers = ["authorization", "if-match", "idempotency-key", "content-type", "x-confirm"]
+    allow_headers = ["authorization", "if-match", "idempotency-key", "content-type", "x-confirm", "x-inbox-tag"]
   }
 }
 resource "aws_apigatewayv2_authorizer" "jwt" {

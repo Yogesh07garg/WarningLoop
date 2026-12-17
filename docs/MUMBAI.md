@@ -1,5 +1,7 @@
 # Mumbai deployment gate
 
+Use [the revised review and teardown sheet](APPROVAL.md) for current estimates. Earlier amounts below omit the audit worker. They remain here as historical evidence.
+
 **Blocked pending explicit approval.** Cap AWS credit use at $10. Prefer $2 and zero personal spend. Total personal charges including taxes, fees and conversion must stay within ₹50. No provisioning, purchases or paid services authorized. Reject stress. Four, thirty and sixty days are sensitivities only. Check the private submission form for required availability and agree a teardown date before deployment.
 
 Verify eligibility by service, expiry through judging, unused balance, invoice entity, GST, effective INR conversion and fees privately. At hypothetical ₹90/USD with fully eligible pretax usage and 18% uncovered tax, the four-day and thirty-day estimates imply ₹14.22 and ₹23.33. $2.12 would mean ₹34.34 before fees. Uncovered charges can invalidate all three. Require a bounded access window, enforced cumulative usage limits and separate debugging and judging reserves before approval. Throttles alone permit sustained load. No billing alert guarantees a cutoff.

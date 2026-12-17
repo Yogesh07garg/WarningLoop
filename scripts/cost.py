@@ -17,11 +17,17 @@ def estimate(
     users,
     cdn,
     out,
+    audit_seconds=0.5,
+    audit_attempts=1,
 ):
     m = days / 30
     return {
         "Lambda": (api * 0.5 + jobs * seconds * gb) * 0.0000166667
         + (api + jobs) * 0.0000002,
+        # Upper envelope of one audit invocation per event, no batching savings.
+        "Audit worker": events
+        * audit_attempts
+        * (audit_seconds * 0.0000166667 + 0.0000002),
         "HTTP": api * 0.00000105,
         "ECR": images * 0.10 * m,
         "Dynamo": (wr * 0.71 + rr * 0.1425 + stream * 0.228) / 1e6 + 0.285 * 0.1 * m,
@@ -94,3 +100,19 @@ if __name__ == "__main__":
     ]:
         costs = estimate(*scenario)
         print(scenario, costs, sum(costs.values()), sum(costs.values()) * 1.18)
+        if scenario[0] != 60:
+            conservative = list(scenario)
+            conservative[2:4] = [scenario[2] * 3, 90]
+            total = sum(
+                estimate(*conservative, audit_seconds=1, audit_attempts=3).values()
+            )
+            print("Full planner and audit retry sensitivity", round(total, 6))
+            for rate in (85, 90, 95):
+                print(
+                    "INR per USD",
+                    rate,
+                    "tax only",
+                    round(total * 0.18 * rate, 2),
+                    "without credits",
+                    round(total * 1.18 * rate, 2),
+                )
