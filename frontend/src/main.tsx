@@ -1055,10 +1055,17 @@ function Dashboard({ token }: { token: string }) {
         )}
       </fieldset>
       {s.role === "household" && <Notices token={token} version={version} />}
-      {!hosted && s.role === "household" && (
+      {s.role === "household" && (
         <>
           <details>
             <summary>My drill data</summary>
+            {hosted && (
+              <p>
+                Erasure removes active responses and stops outreach until reset.
+                Previous storage pages, audit records and other device copies
+                may remain.
+              </p>
+            )}
             <button
               onClick={async () => {
                 try {

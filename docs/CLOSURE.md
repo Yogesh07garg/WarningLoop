@@ -32,3 +32,7 @@
 |F27|Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes.|PARTIAL|unit18, browser25, guard01 | Broader property and accessibility suite, provider and device regression|
 |F28|Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects.|PARTIAL|Local audit and DLQ alarm configuration | Source freshness and latency alarms, end-to-end trace and replay|
 |F29|Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide.|PARTIAL|Guide, demo steps, prior progress and decision records | Clean checkout reproduction, licensing, independent signed-out review and release docs|
+
+## Acceptance amendment · channel25
+
+Use the table above for the original gates and [channel25](../evidence/channel25.md) for additional local tests. F01/02/03, F11, F14, F19, F21/22, F24 and F28 remain PARTIAL. Shared CAP, provider, GPS, active erasure and recovery adapters have local evidence only. [jobs23](../evidence/jobs23.md) adds Delhi street geometry to F10 and F23. F10 still needs keyboard marker exploration and distinct worker styling. F23 still needs physical and human review. No new hosted PASS.

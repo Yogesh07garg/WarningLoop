@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import time
 import uuid
 import zlib
@@ -12,13 +13,84 @@ from fastapi import HTTPException
 from . import alerts, cloud, main
 from .notices import history
 
+# Only digest-bound rows survive the request. Never store raw provider bodies.
+TABLES = {"bindings": 6, "reply_actions": 2, "outbox": 8, "pending_status": 4}
+
+
+def webhook(db, table, path, method, event, headers):
+    from .providers import verify
+
+    if os.getenv("CALLBACK_CONFIG") != "ssm":
+        raise HTTPException(503, "Channel disabled")
+    provider = path.rsplit("/", 1)[1]
+    telegram = provider == "telegram"
+    if method == "GET" and not telegram:
+        return main.verify_challenge(event.get("queryStringParameters") or {})
+    if method != "POST":
+        raise HTTPException(405, "Invalid method")
+    raw = event.get("body") or ""
+    if len(raw) > 90000:
+        raise HTTPException(413, "Payload limit")
+    raw = (
+        base64.b64decode(raw, validate=True)
+        if event.get("isBase64Encoded")
+        else raw.encode()
+    )
+    signature = headers.get(
+        "x-telegram-bot-api-secret-token" if telegram else "x-hub-signature-256"
+    )
+    if not signature:
+        raise HTTPException(403, "Missing signature")
+    secret = main.callback_secret("telegram-webhook" if telegram else "meta-app", "")
+    try:
+        receipt = verify(provider, secret, signature, raw)
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        raise HTTPException(403, "Invalid reply") from exc
+    state = cloud.read(db, table, "STATE")
+    version = int(state["version"]["N"]) if state else 1
+    return transact(
+        db, table, state, version, provider, path, method, event, headers, receipt
+    )["data"]
+
 
 def notices(db, table, state, version, role, path, method, event, headers):
-    preview = path.endswith("/import")
-    if method not in ("GET", "POST") or (preview and method != "POST"):
+    allowed: tuple[str, ...]
+    if path.endswith("/subject"):
+        if role != "household" or (
+            method == "DELETE" and headers.get("x-confirm") != "erase"
+        ):
+            raise HTTPException(403, "Household confirmation required")
+        allowed = ("GET", "DELETE")
+    elif path.endswith("/import"):
+        if role != "coordinator":
+            raise HTTPException(403, "Coordinator required")
+        allowed = ("POST",)
+    else:
+        if method == "GET" and role != "household":
+            raise HTTPException(403, "Household only")
+        allowed = ("GET", "POST")
+    if method not in allowed:
         raise HTTPException(405, "Invalid method")
-    if preview and role != "coordinator" or method == "GET" and role != "household":
-        raise HTTPException(403, "Role required")
+    return transact(db, table, state, version, role, path, method, event, headers)
+
+
+def transact(
+    db,
+    table,
+    state,
+    version,
+    role,
+    path,
+    method,
+    event,
+    headers,
+    receipt=None,
+    operation=None,
+):
+    preview = path.endswith("/import")
+    subject = path.endswith("/subject")
+    pointer = None
+    job = None
     epoch = int((state or {}).get("epoch", cloud.number(1))["N"])
     item = cloud.read(db, table, "CHANNEL")
     snapshot = json.loads(zlib.decompress(item["payload"]["B"])) if item else {}
@@ -36,6 +108,21 @@ def notices(db, table, state, version, role, path, method, event, headers):
             "INSERT INTO notices VALUES(?,?,?,?,?,?,?,?)", snapshot.get("records", [])
         )
         c.execute("DELETE FROM notices WHERE expires<unixepoch()-604800")
+        for name, width in TABLES.items():
+            placeholders = ",".join(["?"] * width)
+            c.executemany(
+                f"INSERT INTO {name} VALUES({placeholders})", snapshot.get(name, [])
+            )
+        c.execute("DELETE FROM bindings WHERE expires<=unixepoch()")
+        c.execute("DELETE FROM pending_status WHERE expires<=unixepoch()")
+        c.execute(
+            "DELETE FROM outbox WHERE expires<unixepoch()-604800 AND state!='SENDING'"
+        )
+        if method == "GET" and subject:
+            result = main.response_export(c, version, cloud.restore(db, table, state))
+            if state != cloud.read(db, table, "STATE"):
+                raise HTTPException(409, "Refresh drill")
+            return result
         if method == "GET":
             before = int(
                 (event.get("queryStringParameters") or {}).get("before", 2**63 - 1)
@@ -50,7 +137,37 @@ def notices(db, table, state, version, role, path, method, event, headers):
             (version, json.dumps(cloud.restore(db, table, state))),
         )
         source = snapshot.setdefault("source", {"history": [], "cache": {}})
-        if preview:
+        if operation is not None:
+            c.commit()
+            result = main.reply({"action": operation(c)}, version)
+        elif method == "DELETE":
+            body = json.loads(c.execute("SELECT body FROM drill").fetchone()[0])
+            main.clear_subject(c, body, version, int(headers["if-match"]))
+            if body["route"] or body.get("summary") or body.get("pendingPlan"):
+                job = body["pendingPlan"] = str(uuid.uuid4())
+            pointer = cloud.stage(db, table, body, version + 1, state)
+            pointer["epoch"] = cloud.number(version + 1)
+            snapshot = {"epoch": version + 1}
+            result = main.reply(
+                {
+                    "action": "subject/erase",
+                    "erased": True,
+                    "scope": "active drill only",
+                },
+                version + 1,
+            )
+        elif receipt is not None:
+            outcome = main.apply_callbacks(c, receipt, lambda body: body["route"])
+            next_version, encoded_body = c.execute(
+                "SELECT version,body FROM drill"
+            ).fetchone()
+            if next_version != version:
+                body = json.loads(encoded_body)
+                if body["route"] or body.get("summary") or body.get("pendingPlan"):
+                    job = body["pendingPlan"] = str(uuid.uuid4())
+                pointer = cloud.stage(db, table, body, next_version, state)
+            result = main.reply({**outcome, "action": "callback/" + role}, next_version)
+        elif preview:
             result = main.apply_preview(c, alerts.refresh_snapshot(source))
         else:
             raw = event.get("body") or ""
@@ -65,6 +182,8 @@ def notices(db, table, state, version, role, path, method, event, headers):
                 )
             action = main.NoticeAction.model_validate_json(raw)
             result = main.apply_notice(c, action, role, int(headers["if-match"]))
+        for name in TABLES:
+            snapshot[name] = c.execute(f"SELECT * FROM {name}").fetchall()
         snapshot["records"] = c.execute("SELECT * FROM notices").fetchall()
         snapshot["subscriptions"] = c.execute("SELECT * FROM subscriptions").fetchall()
     payload = zlib.compress(json.dumps(snapshot).encode())
@@ -98,16 +217,21 @@ def notices(db, table, state, version, role, path, method, event, headers):
             ExpressionAttributeNames={"#v": "version"},
             ExpressionAttributeValues={":v": cloud.number(version)},
         )
+    mutation = {"ConditionCheck": check}
+    if pointer:
+        check.pop("Key")
+        mutation = {"Put": {**check, "Item": pointer}}
     audit = {
         **cloud.key("AUDIT#" + result["request_id"]),
-        "version": cloud.number(version),
+        "version": cloud.number(result["version"]),
         "expires": expires,
         "action": {"S": "alerts/import" if preview else result["data"]["action"]},
     }
     try:
         db.transact_write_items(
             TransactItems=[
-                {"ConditionCheck": check},
+                mutation,
+                *([cloud.insert_job(table, job, result["version"])] if job else []),
                 {"Put": update},
                 {
                     "Put": {
@@ -128,3 +252,76 @@ def notices(db, table, state, version, role, path, method, event, headers):
             ) from exc
         raise
     return result
+
+
+def operator_delivery(db, table, dest, expected, *, authorized=False, transport=None):
+    # Private operator entry only. Provider URLs and credentials never enter the API.
+    from . import delivery
+
+    if not authorized:
+        raise ValueError("One private drill must be authorized")
+    state = cloud.read(db, table, "STATE")
+    if not state or int(state["version"]["N"]) != expected:
+        raise HTTPException(409, "Refresh the drill")
+    claim: dict[str, str | dict] = {}
+
+    def prepare(c):
+        delivery.recover(c, int(time.time()))
+        key = delivery.enqueue(c, dest, expected, approved=True)
+        payload = delivery.claim(c, key, dest)
+        if payload:
+            claim.update(key=key, payload=payload)
+        return "delivery/claim" if payload else "delivery/skipped"
+
+    def persist(current, operation):
+        transact(
+            db,
+            table,
+            current,
+            int(current["version"]["N"]),
+            "operator",
+            "delivery",
+            "POST",
+            {},
+            {},
+            operation=operation,
+        )
+
+    persist(state, prepare)
+    if not claim:
+        return "NOT_CLAIMED"
+
+    def active():
+        if cloud.read(db, table, "STATE") != state:
+            return False
+        item = cloud.read(db, table, "CHANNEL")
+        if not item:
+            return False
+        snapshot = json.loads(zlib.decompress(item["payload"]["B"]))
+        return any(
+            row[0] == claim["key"] and row[5] == "SENDING" and row[4] > time.time()
+            for row in snapshot["outbox"]
+        )
+
+    status, external = delivery.transmit(dest, claim["payload"], active, transport)
+
+    def complete(c):
+        if not c.execute(
+            "SELECT 1 FROM outbox WHERE id=? AND state='SENDING'", (claim["key"],)
+        ).fetchone():
+            raise HTTPException(409, "Claim changed")
+        delivery.finish(c, claim["key"], dest, status, external)
+        return "delivery/" + status
+
+    # Only reconcile storage on a race. Never repeat the provider request.
+    for _ in range(3):
+        current = cloud.read(db, table, "STATE")
+        if not current or current.get("epoch") != state.get("epoch"):
+            return "UNKNOWN"
+        try:
+            persist(current, complete)
+            return status
+        except HTTPException as exc:
+            if exc.status_code != 409:
+                raise
+    return "UNKNOWN"

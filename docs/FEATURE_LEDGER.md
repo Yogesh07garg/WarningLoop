@@ -47,3 +47,6 @@ Windows Edge and Python 3.12.10. Reproduction commands and limitations in PROGRE
 
 ## audit02 · 17 December 2026
 All 28 mandatory rows are PARTIAL including F24, where local implementation exists and actual AWS remains unverified. F13 and F30 remain OPTIONAL_NOT_BUILT. No acceptance declared from an emulator. See [criterion-specific gaps and next steps](AUDIT.md), [chronological commands, source, evidence and commit references](PROGRESS.md) and [participant gates](PARTICIPANT.md). Historical ledger notes describe earlier snapshots.
+
+## channel25
+See [jobs23](../evidence/jobs23.md), [channel25](../evidence/channel25.md) and [current closure](CLOSURE.md). Three mandatory passes F05, F08 and local F12. All other mandatory features remain partial. No hosted validation.

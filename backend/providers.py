@@ -147,7 +147,7 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def bind(c, provider, recipient, version, consent=False):
+def bind(c, provider, recipient, version, consent=False, *, expires=None):
     if not consent or not recipient:
         raise ValueError("Recorded consent required")
     token = secrets.token_urlsafe(24)
@@ -166,7 +166,9 @@ def bind(c, provider, recipient, version, consent=False):
                 provider,
                 digest(str(recipient)),
                 epoch,
-                int(time.time()) + 900,
+                min(int(time.time()) + 900, expires)
+                if expires is not None
+                else int(time.time()) + 900,
             ),
         )
         c.execute("INSERT INTO reply_actions VALUES(?,?)", (digest(code), action))
@@ -177,13 +179,15 @@ def bind(c, provider, recipient, version, consent=False):
                     [{"text": title, "callback_data": code}]
                 )
             else:
+                if action == "Welfare check":
+                    title = "Ask for check-in"
                 payload["interactive"]["action"]["buttons"].append(
                     {"type": "reply", "reply": {"id": code, "title": title}}
                 )
     return payload
 
 
-def redeem(c, receipt):
+def redeem(c, receipt, optimize=None):
     token = digest(receipt.token)
     row = c.execute(
         "SELECT version,expires,used FROM bindings WHERE token=? AND provider=? AND recipient=?",
@@ -213,7 +217,7 @@ def redeem(c, receipt):
 
     state["approved"] = False
     if state["route"] or state.get("summary"):
-        state["route"] = plan(state)
+        state["route"] = (optimize or plan)(state)
     c.execute(
         "UPDATE drill SET body=?,version=version+1 WHERE id=1 AND version=?",
         (json.dumps(state), version),

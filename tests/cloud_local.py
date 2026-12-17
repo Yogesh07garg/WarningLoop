@@ -226,6 +226,7 @@ def run():
         if action == "approve":
             verify_positions(db, table, version + 1)
             verify_channel(db, table, version + 1)
+    verify_webhooks(db, table)
     print(
         "Signed coordinator large Delhi reset, plan, approval and closure with replay passed"
     )
@@ -339,6 +340,158 @@ def verify_positions(db, table, version):
     denied("volunteer", "POST", 409)
     assert not call("coordinator", "GET")["data"]
     print("GPS scope, age, replay and revocation verified")
+
+
+def verify_webhooks(db, table):
+    import hmac
+    import zlib
+    from unittest.mock import patch
+
+    from backend import channel, main
+
+    def snapshot():
+        return cloud.read(db, table, "STATE")
+
+    state = snapshot()
+    import httpx
+
+    from backend.delivery import Destination
+
+    version = int(state["version"]["N"])
+    now = int(time.time())
+    telegram_codes = []
+
+    def send(request):
+        data = json.loads(request.content)
+        if "chat_id" in data:
+            telegram_codes.append(
+                data["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+            )
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 10}})
+        assert all(
+            len(b["reply"]["title"]) <= 20
+            for b in data["interactive"]["action"]["buttons"]
+        )
+        return httpx.Response(200, json={"messages": [{"id": "mid"}]})
+
+    for dest in (
+        Destination("telegram", "17", "1:test", now + 600),
+        Destination("whatsapp", "18", "fixture", now + 600, "19", "v23.0", now + 600),
+    ):
+
+        def exercise(target):
+            return channel.operator_delivery(
+                db,
+                table,
+                target,
+                version,
+                authorized=True,
+                transport=httpx.MockTransport(send),
+            )
+
+        assert exercise(dest) == "SENT_TO_PROVIDER"
+        assert exercise(dest) == "NOT_CLAIMED"
+    assert len(telegram_codes) == 1
+    payload = zlib.decompress(cloud.read(db, table, "CHANNEL")["payload"]["B"])
+    assert telegram_codes[0].encode() not in payload
+    assert b"1:test" not in payload
+
+    def call(provider, body, signature):
+        return cloud.dispatch(
+            {
+                "rawPath": "/api/v1/webhooks/" + provider,
+                "headers": {
+                    "x-telegram-bot-api-secret-token": signature,
+                    "x-hub-signature-256": signature,
+                },
+                "requestContext": {"http": {"method": "POST"}},
+                "body": body,
+            },
+            db,
+            table,
+        )
+
+    def denied(fn, status):
+        try:
+            fn()
+        except HTTPException as exc:
+            assert exc.status_code == status
+        else:
+            raise AssertionError("Expected denial")
+
+    telegram = json.dumps(
+        {
+            "callback_query": {
+                "message": {"chat": {"type": "private", "id": 17}},
+                "from": {"id": 17},
+                "data": telegram_codes[0],
+            }
+        }
+    )
+    meta = json.dumps(
+        {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "statuses": [
+                                    {
+                                        "recipient_id": "18",
+                                        "id": "mid",
+                                        "status": "delivered",
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+    signature = "sha256=" + hmac.digest(b"fixture", meta.encode(), "sha256").hex()
+    with (
+        patch.dict(os.environ, CALLBACK_CONFIG="ssm"),
+        patch.object(main, "callback_secret", return_value="fixture"),
+    ):
+        denied(lambda: call("whatsapp", meta, "bad"), 403)
+        assert call("whatsapp", meta, signature)["outcome"] == "DELIVERED"
+        assert call("whatsapp", meta, signature)["outcome"] == "duplicate"
+        assert snapshot() == state
+        assert call("telegram", telegram, "fixture")["outcome"] == "recorded"
+        assert call("telegram", telegram, "fixture")["outcome"] == "duplicate"
+        assert int(snapshot()["version"]["N"]) == version + 1
+
+        def subject(method, role="household", expected=version + 1):
+            return channel.notices(
+                db,
+                table,
+                snapshot(),
+                int(snapshot()["version"]["N"]),
+                role,
+                "/api/v1/subject",
+                method,
+                {},
+                {"x-confirm": "erase", "if-match": str(expected)},
+            )["data"]
+
+        denied(lambda: subject("GET", "volunteer"), 403)
+        denied(lambda: subject("DELETE", expected=version), 409)
+        assert subject("GET")["responses"]["ack"]
+        assert ("whatsapp", "DELIVERED") in subject("GET")["delivery"]
+        before = cloud.restore(db, table, snapshot())
+        assert not before["approved"] and before["pendingPlan"]
+        assert subject("DELETE")["erased"]
+        assert not subject("GET")["responses"]["ack"]
+        assert not subject("GET")["delivery"]
+        denied(lambda: call("telegram", telegram, "fixture"), 409)
+        assert cloud.execute(db, table, before["pendingPlan"])
+        assert (
+            cloud.current_job(db, table, before["pendingPlan"])["phase"]["S"] == "stale"
+        )
+        print(
+            "Signed synthetic Meta status, forged event denial, Telegram replay, scoped export, active erasure and stale plan passed"
+        )
 
 
 if __name__ == "__main__":

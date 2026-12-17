@@ -18,3 +18,11 @@ resource "aws_iam_role_policy" "callbacks" {
     }]
   })
 }
+
+# Provider callbacks authenticate raw bodies inside the handler. No public route by default.
+resource "aws_apigatewayv2_route" "callback" {
+  for_each  = var.enable_callback_parameters ? toset(["GET /api/v1/webhooks/whatsapp", "POST /api/v1/webhooks/whatsapp", "POST /api/v1/webhooks/telegram"]) : toset([])
+  api_id    = aws_apigatewayv2_api.api.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.fn.id}"
+}

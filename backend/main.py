@@ -531,6 +531,9 @@ def apply_notice(c, a, role, if_match):
     if version != if_match:
         raise HTTPException(409, "Reload the current exercise")
     if a.action == "subscribe":
+        body = c.execute("SELECT body FROM drill").fetchone()[0]
+        if not json.loads(body)["rows"][0].get("consent", True):
+            raise HTTPException(409, "Responses erased until reset")
         count = c.execute(
             "INSERT OR IGNORE INTO subscriptions VALUES(?,0)", (epoch,)
         ).rowcount
@@ -615,8 +618,11 @@ def callback_secret(name, local_name):
 def challenge(request: Request):
     from fastapi.responses import PlainTextResponse
 
+    return PlainTextResponse(verify_challenge(request.query_params))
+
+
+def verify_challenge(q):
     secret = callback_secret("meta-verify", "WHATSAPP_VERIFY_TOKEN")
-    q = request.query_params
     if (
         not secret
         or q.get("hub.mode") != "subscribe"
@@ -625,7 +631,7 @@ def challenge(request: Request):
         )
     ):
         raise HTTPException(403, "Invalid challenge")
-    return PlainTextResponse(q.get("hub.challenge", ""))
+    return q.get("hub.challenge", "")
 
 
 @app.get(prefix + "/delivery")
@@ -649,7 +655,7 @@ def delivery(authorization: str = Header("")):
 async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
     from starlette.concurrency import run_in_threadpool
 
-    from .providers import DeliveryStatus, reconcile, redeem, verify
+    from .providers import verify
 
     if provider == "telegram" and os.getenv("TELEGRAM_MODE", "webhook") != "webhook":
         raise HTTPException(503, "Webhook disabled")
@@ -677,27 +683,31 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
     def commit():
         with closing(connect()) as c, c:
             c.execute("BEGIN IMMEDIATE")
-            events = receipt if isinstance(receipt, list) else [receipt]
-            outcomes = []
-            for event in events:
-                c.execute("SAVEPOINT callback")
-                try:
-                    outcomes.append(
-                        reconcile(c, event)
-                        if isinstance(event, DeliveryStatus)
-                        else redeem(c, event)
-                    )
-                except (AttributeError, ValueError) as exc:
-                    c.execute("ROLLBACK TO callback")
-                    if len(events) == 1:
-                        raise HTTPException(409, "Invalid or stale binding") from exc
-                    outcomes.append("rejected")
-                c.execute("RELEASE callback")
-            return (
-                {"outcome": outcomes[0]} if len(events) == 1 else {"outcomes": outcomes}
-            )
+            return apply_callbacks(c, receipt)
 
     return await run_in_threadpool(commit)
+
+
+def apply_callbacks(c, receipt, optimize=None):
+    from .providers import DeliveryStatus, reconcile, redeem
+
+    events = receipt if isinstance(receipt, list) else [receipt]
+    outcomes = []
+    for event in events:
+        c.execute("SAVEPOINT callback")
+        try:
+            outcomes.append(
+                reconcile(c, event)
+                if isinstance(event, DeliveryStatus)
+                else redeem(c, event, optimize)
+            )
+        except (AttributeError, ValueError) as exc:
+            c.execute("ROLLBACK TO callback")
+            if len(events) == 1:
+                raise HTTPException(409, "Invalid or stale binding") from exc
+            outcomes.append("rejected")
+        c.execute("RELEASE callback")
+    return {"outcome": outcomes[0]} if len(events) == 1 else {"outcomes": outcomes}
 
 
 @app.get(prefix + "/layers/river")
@@ -808,22 +818,24 @@ def export_subject(authorization: str = Header("")):
     with closing(connect()) as c, c:
         c.execute("BEGIN")
         v, body = c.execute("SELECT version,body FROM drill").fetchone()
-        row = json.loads(body)["rows"][0]
-        return reply(
-            {
-                "responses": {
-                    k: row[k] for k in ("ack", "help", "fulfilled", "contact")
-                },
-                "subscribed": bool(
-                    c.execute("SELECT 1 FROM subscriptions WHERE subject=0").fetchone()
-                ),
-                "notifications": c.execute(
-                    "SELECT reference,detail,status FROM notices WHERE subject=0"
-                ).fetchall(),
-                "delivery": c.execute("SELECT provider,state FROM outbox").fetchall(),
-            },
-            v,
-        )
+        return response_export(c, v, json.loads(body))
+
+
+def response_export(c, v, state):
+    row = state["rows"][0]
+    return reply(
+        {
+            "responses": {k: row[k] for k in ("ack", "help", "fulfilled", "contact")},
+            "subscribed": bool(
+                c.execute("SELECT 1 FROM subscriptions WHERE subject=0").fetchone()
+            ),
+            "notifications": c.execute(
+                "SELECT reference,detail,status FROM notices WHERE subject=0"
+            ).fetchall(),
+            "delivery": c.execute("SELECT provider,state FROM outbox").fetchall(),
+        },
+        v,
+    )
 
 
 @app.delete(prefix + "/subject")
@@ -836,34 +848,38 @@ def erase_subject(
         c.execute("BEGIN IMMEDIATE")
         v, body = c.execute("SELECT version,body FROM drill").fetchone()
         state = json.loads(body)
-        row = state["rows"][0]
-        if (
-            v != if_match
-            or row["help"]
-            or any(m.get("started") == 0 for m in team(state))
-            or c.execute("SELECT 1 FROM outbox WHERE state='SENDING'").fetchone()
-        ):
-            raise HTTPException(
-                409, "Refresh and resolve active requests, visits and sending first"
-            )
-        # This single-household adapter binds all external replies to subject zero.
-        for table in (
-            "reply_actions",
-            "bindings",
-            "pending_status",
-            "outbox",
-            "subscriptions",
-            "notices",
-        ):
-            c.execute("DELETE FROM " + table)
-        c.execute("DELETE FROM operations WHERE actor='household'")
-        c.execute("UPDATE alert_epoch SET revision=?", (v + 1,))
-        row.update(ack=False, fulfilled=[], contact="Pending", consent=False)
-        state["approved"] = False
+        clear_subject(c, state, v, if_match)
         state["route"] = plan(state) if state["route"] else []
         state["summary"] = None
         c.execute("UPDATE drill SET version=version+1,body=?", (json.dumps(state),))
     return reply({"erased": True}, v + 1)
+
+
+def clear_subject(c, state, v, if_match):
+    row = state["rows"][0]
+    if (
+        v != if_match
+        or row["help"]
+        or any(m.get("started") == 0 for m in team(state))
+        or c.execute("SELECT 1 FROM outbox WHERE state='SENDING'").fetchone()
+    ):
+        raise HTTPException(
+            409, "Refresh and resolve active requests, visits and sending first"
+        )
+    # This single-household adapter binds all external replies to subject zero.
+    for table in (
+        "reply_actions",
+        "bindings",
+        "pending_status",
+        "outbox",
+        "subscriptions",
+        "notices",
+    ):
+        c.execute("DELETE FROM " + table)
+    c.execute("DELETE FROM operations WHERE actor='household'")
+    c.execute("UPDATE alert_epoch SET revision=?", (v + 1,))
+    row.update(ack=False, fulfilled=[], contact="Pending", consent=False)
+    state["approved"] = False
 
 
 def coordinator(authorization):

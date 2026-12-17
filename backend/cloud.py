@@ -142,16 +142,20 @@ def restore(db, table, state):
 
 def dispatch(event, db, table):
     headers = {k.lower(): v for k, v in event["headers"].items()}
-    role, subject = authenticate(headers.get("authorization", ""))
     path = event["rawPath"]
     method = event["requestContext"]["http"]["method"]
+    if path in ("/api/v1/webhooks/telegram", "/api/v1/webhooks/whatsapp"):
+        from .channel import webhook
+
+        return webhook(db, table, path, method, event, headers)
+    role, subject = authenticate(headers.get("authorization", ""))
     if path == "/api/v1/streets" and method == "GET":
         from .main import street_layer
 
         return street_layer(role)
     state = read(db, table, "STATE")
     version = int(state["version"]["N"]) if state else 1
-    if path in ("/api/v1/notifications", "/api/v1/alerts/import"):
+    if path in ("/api/v1/subject", "/api/v1/notifications", "/api/v1/alerts/import"):
         from .channel import notices
 
         return notices(db, table, state, version, role, path, method, event, headers)
@@ -332,10 +336,14 @@ def handler(event, context):
             {"event": "api", "status": status, "request_id": context.aws_request_id}
         )
     )
+    plain = status == 200 and isinstance(payload, str)
     return {
         "statusCode": status,
-        "headers": {"content-type": "application/json", "cache-control": "no-store"},
-        "body": json.dumps(payload),
+        "headers": {
+            "content-type": "text/plain" if plain else "application/json",
+            "cache-control": "no-store",
+        },
+        "body": payload if plain else json.dumps(payload),
     }
 
 

@@ -99,7 +99,9 @@ def claim(c, key, dest):
         ):
             c.execute("UPDATE outbox SET state='EXPIRED' WHERE id=?", (key,))
             return None
-        payload = bind(c, dest.provider, dest.recipient, version, consent=True)
+        payload = bind(
+            c, dest.provider, dest.recipient, version, consent=True, expires=row[1]
+        )
         c.execute("UPDATE outbox SET state='SENDING',claimed=? WHERE id=?", (now, key))
         return payload
 
@@ -115,10 +117,22 @@ def recover(c, now):
 def deliver_once(c, key, dest, *, authorized=False, transport=None):
     if not authorized:
         raise ValueError("Outbound test authorization required")
-    url, headers = dest.endpoint(time.time())
     payload = claim(c, key, dest)
     if not payload:
         return "NOT_CLAIMED"
+
+    def active():
+        return c.execute(
+            "SELECT 1 FROM outbox JOIN alert_epoch ON outbox.revision=alert_epoch.revision WHERE outbox.id=? AND state='SENDING' AND expires>unixepoch()",
+            (key,),
+        ).fetchone()
+
+    status, external = transmit(dest, payload, active, transport)
+    return finish(c, key, dest, status, external)
+
+
+def transmit(dest, payload, active, transport):
+    url, headers = dest.endpoint(time.time())
     status = "UNKNOWN"
     external = None
     try:
@@ -128,10 +142,7 @@ def deliver_once(c, key, dest, *, authorized=False, transport=None):
             # Only connect failures precede transmission. Never retry a read timeout.
             for attempt in range(3):
                 dest.endpoint(time.time())
-                if not c.execute(
-                    "SELECT 1 FROM outbox JOIN alert_epoch ON outbox.revision=alert_epoch.revision WHERE outbox.id=? AND state='SENDING' AND expires>unixepoch()",
-                    (key,),
-                ).fetchone():
+                if not active():
                     raise ValueError("Authorization expired")
                 try:
                     response = client.post(url, json=payload, headers=headers)
@@ -160,6 +171,10 @@ def deliver_once(c, key, dest, *, authorized=False, transport=None):
     ):
         # No logging of provider URLs, tokens, response content or identities.
         status = "UNKNOWN"
+    return status, external
+
+
+def finish(c, key, dest, status, external):
     with c:
         c.execute(
             "UPDATE outbox SET state=?,external=? WHERE id=? AND state='SENDING'",
