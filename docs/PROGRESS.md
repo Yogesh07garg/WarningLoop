@@ -141,3 +141,6 @@ Next address [financial feasibility and bootstrap](APPROVAL.md) before any autho
 
 ## flight38 · F07 PASS
 [Run and limits](../evidence/flight38.md). 6 mandatory PASS, 21 PARTIAL. Nine two-worker scenarios, browser offline release, three coalesced changes and guard01 churn comparison. Synthetic in-flight positions. Physical connectivity tracked under F09/F11.
+
+## map39 · F10 PARTIAL
+18 December 2026. npm.cmd --prefix frontend run build and python -m tests.browser on Edge passed. 1.637 s receipt. Large reset to groups 1.711 s, then individual markers by 1.914 s including button press. 1000 points counted across groups and singletons. Filtered parity after regrouping and keyboard selection preserved. This is one desktop sample. Production map rights and phone review remain open. 64e1613 redacted 17 evidence files and shipped seven frontend notices. Byte comparison after line-ending normalization verified only home prefixes changed.

@@ -51,6 +51,8 @@ export function Roads({
   }
   const ref = useRef<HTMLDivElement>(null);
   const [selection, selectPoint] = useState("");
+  const [groupNearby, setGrouping] = useState(true);
+  const clustered = groupNearby && points.length >= 250 && !selection;
   const markers = useRef(new Map<string, L.CircleMarker>());
   const view = useRef<L.Map | null>(null);
   const selected = points.find((p) => String(p.id) === selection && p.point);
@@ -86,9 +88,50 @@ export function Roads({
         }),
       }).addTo(group);
     view.current = map;
-    points.forEach((p) => {
-      if (p.point) {
-        const marker = L.circleMarker(p.point, {
+    const dots = L.layerGroup().addTo(map);
+    const bounds = L.latLngBounds([]);
+    for (const p of points) if (p.point) bounds.extend(p.point);
+    function draw() {
+      markers.current.clear();
+      dots.clearLayers();
+      const buckets = new Map<string, typeof points>();
+      for (const p of points) {
+        if (!p.point) continue;
+        const pixel = map.project(p.point);
+        const cell =
+          clustered && map.getZoom() < 18
+            ? Math.floor(pixel.x / 42) + "," + Math.floor(pixel.y / 42)
+            : "point" + p.id;
+        const members = buckets.get(cell) ?? [];
+        members.push(p);
+        buckets.set(cell, members);
+      }
+      for (const members of buckets.values()) {
+        if (members.length > 1) {
+          const center = L.latLngBounds(
+            members.map((p) => p.point!),
+          ).getCenter();
+          const label = members.length + " households. Zoom in";
+          L.marker(center, {
+            title: label,
+            alt: label,
+            icon: L.divIcon({
+              className: "household-cluster",
+              iconSize: [34, 34],
+              html:
+                '<span style="display:grid;place-items:center;border-radius:50%;background:#813a00;color:white;width:34px;height:34px;font-weight:bold">' +
+                members.length +
+                "</span>",
+            }),
+          })
+            .on("click", () =>
+              map.setView(center, Math.min(18, map.getZoom() + 2)),
+            )
+            .addTo(dots);
+          continue;
+        }
+        const p = members[0];
+        const marker = L.circleMarker(p.point!, {
           className: "household-marker",
           radius: 5,
           color: "#9b4800",
@@ -96,10 +139,10 @@ export function Roads({
         })
           .bindTooltip(code(p.id))
           .on("click", () => selectPoint(String(p.id)))
-          .addTo(group);
+          .addTo(dots);
         markers.current.set(String(p.id), marker);
       }
-    });
+    }
     lines.forEach((line) =>
       L.polyline(line.path, {
         interactive: false,
@@ -108,9 +151,12 @@ export function Roads({
         className: "route-worker-" + line.worker,
       }).addTo(group),
     );
-    if (group.getBounds().isValid())
-      map.fitBounds(group.getBounds(), { padding: [18, 18], maxZoom: 16 });
+    if (group.getBounds().isValid()) bounds.extend(group.getBounds());
+    if (bounds.isValid())
+      map.fitBounds(bounds, { padding: [18, 18], maxZoom: 16 });
     else map.setView([28.63, 77.21], 13);
+    draw();
+    if (clustered) map.on("zoomend", draw);
     if (streets?.length)
       L.polyline(streets, {
         className: "delhi-streets",
@@ -126,7 +172,7 @@ export function Roads({
       view.current = null;
       map.remove();
     };
-  }, [key, layer]);
+  }, [key, layer, clustered]);
   useEffect(() => {
     const marker = markers.current.get(selection);
     if (!marker) {
@@ -139,9 +185,20 @@ export function Roads({
       marker.closeTooltip();
       if (view.current?.hasLayer(marker)) marker.setRadius(5);
     };
-  }, [selection, key, layer]);
+  }, [selection, key, layer, clustered]);
   return (
     <>
+      {points.length >= 250 && (
+        <button
+          aria-pressed={clustered}
+          onClick={() => {
+            selectPoint("");
+            setGrouping(!clustered);
+          }}
+        >
+          {clustered ? "Show individual markers" : "Group nearby households"}
+        </button>
+      )}
       {points.some((p) => p.point) && (
         <label>
           Locate household
@@ -196,8 +253,9 @@ export function Roads({
           : streets
             ? "Street layer unavailable. "
             : "Loading streets. "}
-        Amber dots · synthetic households. Solid blue · V1. Dashed purple · V2.
-        Modeled routes only. No live traffic.
+        Amber dots · synthetic households. Numbered circles · grouped
+        households. Solid blue · V1. Dashed purple · V2. Modeled routes only. No
+        live traffic.
       </p>
     </>
   );

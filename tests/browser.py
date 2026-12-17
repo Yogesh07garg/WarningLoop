@@ -164,7 +164,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Other · Record fulfillment").wait_for()
     with c.expect_response("**/drills/current/delhi") as reset:
         c.get_by_text("Delhi road drill").click()
-    assert reset.value.status==200, reset.value.status
+    assert reset.value.status == 200, reset.value.status
     c.get_by_text("Central Delhi", exact=False).wait_for()
     c.get_by_text("Build proposal").click()
     c.get_by_text("Approve exercise").wait_for()
@@ -271,6 +271,19 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Delhi / 1,000 households").click()
     c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()
     c.get_by_label("Filter households").select_option("All")
+    c.locator(".household-cluster").first.wait_for()
+
+    def mapped_count():
+        return (
+            sum(map(int, c.locator(".household-cluster").all_text_contents()))
+            + c.locator(".household-marker").count()
+        )
+
+    assert mapped_count() == 1000
+    print(
+        "Grouped reset seconds", round(time.perf_counter() - large_start, 3), flush=True
+    )
+    c.get_by_role("button", name="Show individual markers").click()
     c.locator(".household-marker").nth(999).wait_for(state="attached")
     print(
         "Large reset to 1000 markers seconds",
@@ -286,6 +299,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "1000 markers and list records, filtered parity and desktop overflow verified"
     )
+    c.get_by_role("button", name="Group nearby households").click()
+    c.locator(".household-cluster").first.wait_for()
+    assert mapped_count() == c.locator("[data-household]").count()
     c.route("**/alerts/import", lambda r: r.fulfill(status=503, body="{}"))
     with c.expect_response("**/alerts/import"):
         c.get_by_role("button", name="Check SACHET").click()
