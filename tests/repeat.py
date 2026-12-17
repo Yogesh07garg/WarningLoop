@@ -21,7 +21,7 @@ if __name__ == "__main__":
                     [
                         sys.executable,
                         "-c",
-                        f"from tests.measure import measure,delhi;measure(delhi(),{n},17,True,('{method}',),{limit})",
+                        f"from tests.measure import measure,delhi;measure(delhi(),{n},17,True,('{method}',),{limit},dynamic=False)",
                     ],
                     check=True,
                 )

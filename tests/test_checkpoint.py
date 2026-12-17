@@ -58,3 +58,16 @@ def test_private_identity(monkeypatch):
         with pytest.raises(ValueError):
             identify(client, "123:test", "Wrong", "abc")
         assert identify(client, "123:test", "Test", "abc") == "2"
+
+
+def test_indexed_directed_matrix():
+    import networkx as nx
+
+    from backend.drill import graph
+    from backend.roads import Travel
+
+    for g in (graph(True), delhi()):
+        t = Travel(g)
+        for u in list(g)[:: max(1, len(g) // 6)]:
+            expected = nx.single_source_dijkstra_path_length(g, u, weight="seconds")
+            assert all(t.seconds(u, v) == expected.get(v, 10**9) for v in g)

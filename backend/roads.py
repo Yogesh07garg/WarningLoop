@@ -3,7 +3,10 @@
 import hashlib
 import math
 import os
+import time
+from array import array
 from functools import lru_cache
+from heapq import heappop, heappush
 from itertools import pairwise
 from pathlib import Path
 
@@ -96,6 +99,11 @@ class Travel:
     def __init__(self, g):
         self.g = g
         self.cache = {}
+        self.index = dict(zip(g, range(len(g))))
+        self.matrix_s = 0.0
+        self.adj = [
+            [(self.index[v], data["seconds"]) for v, data in g[u].items()] for u in g
+        ]
         self.returns = {}
 
     def back(self, a, b):
@@ -107,12 +115,25 @@ class Travel:
 
     def seconds(self, a, b):
         if a not in self.cache:
-            self.cache[a] = (
-                nx.single_source_dijkstra_path_length(self.g, a, weight="seconds")
-                if a in self.g
-                else {}
-            )
-        return self.cache[a].get(b, 10**9)
+            start = time.perf_counter()
+            # Indexed adjacency avoids repeated NetworkX attribute lookups.
+            row = [10**9] * len(self.index)
+            if a in self.index:
+                source = self.index[a]
+                row[source] = 0
+                heap = [(0, source)]
+                while heap:
+                    cost, u = heappop(heap)
+                    if row[u] != cost:
+                        continue
+                    for v, seconds in self.adj[u]:
+                        candidate = cost + seconds
+                        if candidate < row[v]:
+                            row[v] = candidate
+                            heappush(heap, (candidate, v))
+            self.cache[a] = array("Q", row)
+            self.matrix_s += time.perf_counter() - start
+        return self.cache[a][self.index[b]] if b in self.index else 10**9
 
     def path(self, a, b):
         return nx.shortest_path(self.g, a, b, weight="seconds")

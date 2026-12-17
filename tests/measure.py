@@ -39,7 +39,13 @@ def metrics(g, rows, workers, routes, old=()):
             for a, b in pairwise(path):
                 meters += g[a][b].get("meters", 0)
                 seconds += g[a][b]["seconds"]
+    previous = {i: (k, j) for k, r in enumerate(old) for j, i in enumerate(r)}
+    current = {x["id"]: (k, j) for k, r in enumerate(routes) for j, x in enumerate(r)}
     return {
+        "worker_changes": sum(
+            previous[i][0] != current[i][0] for i in before & completed
+        ),
+        "slot_changes": sum(previous[i] != current[i] for i in before & completed),
         "common": len(before & completed),
         "dropped": len(before - completed),
         "new": len(completed - before),
@@ -67,6 +73,7 @@ def measure(
     real=False,
     modes=("broadcast", "fcfs", "nearest", "priority", "solver"),
     budget=1.0,
+    dynamic=True,
 ):
     rng = random.Random(number)
     nodes = sorted(max(nx.strongly_connected_components(g), key=len))
@@ -102,11 +109,13 @@ def measure(
             seconds=time.perf_counter() - start,
         )
     for mode in modes:
-        result = solve(Travel(g), workers, rows, mode=mode, budget=budget)
+        matrix = Travel(g)
+        result = solve(matrix, workers, rows, mode=mode, budget=budget)
         routes = result.pop("routes")
         assert validate(g, workers, rows, routes)
         missed = result.pop("unassigned")
         log(
+            matrix_s=matrix.matrix_s,
             real=real,
             n=n,
             seed=number,
@@ -130,7 +139,7 @@ def measure(
             **metrics(g, rows, workers, routes),
             **result,
         )
-    if real:
+    if not dynamic:
         return
     old = [[x["id"] for x in seq] for seq in routes]
     for k, route in enumerate(routes):
