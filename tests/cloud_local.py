@@ -114,6 +114,9 @@ def run():
     assert scope("resident") == scope("resident") != scope("second")
     os.environ["SUBJECTS"] = json.dumps({"resident": "household"})
     print("20 same-key retries stable and offline account scopes distinct")
+    assert cloud.read(db, table, "LIMIT#household")["usedUnits"] == cloud.number(
+        len(results) + 1 + len(copies)
+    )
     items = db.scan(TableName=table)["Items"]
     assert len([i for i in items if i["sk"]["S"].startswith("OP#")]) == 1
     pointer = cloud.read(db, table, "STATE")
@@ -124,7 +127,8 @@ def run():
     assert cloud.batch([good, good, bad], db, table) == {
         "batchItemFailures": [{"itemIdentifier": "2"}]
     }
-    assert db.scan(TableName=table)["Count"] == len(items) + 1
+    assert db.scan(TableName=table)["Count"] == len(items) + 2
+    assert cloud.read(db, table, "LIMIT#audit")["usedUnits"] == cloud.number(2)
 
     def submit(revision=2):
         identifier = str(uuid.uuid4())
@@ -149,6 +153,12 @@ def run():
     assert len({r["token"]["S"] for r in retries}) == 1
     assert not cloud.transition(db, table, lost, "running")
     print("Lost delivery: four polls, one conditional recovery, old claim fenced")
+    recovered = cloud.current_job(db, table, cancelled)
+    recovered["dispatchAfter"] = cloud.number(0)
+    db.put_item(TableName=table, Item=recovered)
+    assert cloud.maintain(db, table)["checked"] >= 1
+    cloud.maintain(db, table)
+    assert cloud.current_job(db, table, cancelled)["recoveries"] == cloud.number(2)
     path = "/api/v1/jobs/" + cancelled
     for role in ("household", "volunteer"):
         try:

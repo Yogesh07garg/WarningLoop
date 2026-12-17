@@ -215,8 +215,16 @@ def dispatch(event, db, table):
         admit(db, table, "revoke", 100)
     elif path.startswith("/api/v1/webhooks/"):
         admit(db, table, "callbacks", 400)
+    elif method == "POST" and path in (
+        "/api/v1/drills/current/ack",
+        "/api/v1/drills/current/help",
+    ):
+        role, subject = authenticate(headers.get("authorization", ""))
+        if role != "household":
+            raise HTTPException(403, "Household only")
+        admit(db, table, "household", 500)
     else:
-        admit(db, table, "api", 19500)
+        admit(db, table, "api", 19000)
     if path in ("/api/v1/webhooks/telegram", "/api/v1/webhooks/whatsapp"):
         from .channel import webhook
 
@@ -384,6 +392,7 @@ def batch(records, db, table):
                 continue
             result = json.loads(row["result"]["S"])
             correlation = str(uuid.UUID(result["request_id"]))
+            admit(db, table, "audit", 12000)
             db.put_item(
                 TableName=table,
                 Item={
@@ -397,9 +406,43 @@ def batch(records, db, table):
         except ClientError as exc:
             if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 failed.append({"itemIdentifier": record["messageId"]})
-        except (KeyError, TypeError, ValueError):
+        except (HTTPException, KeyError, TypeError, ValueError):
             failed.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failed}
+
+
+def maintain(db, table):
+    """Bound one tick by the cumulative 100-job ceiling and eight pages."""
+    admit(db, table, "maintenance", 120)
+    page = db.query(
+        TableName=table,
+        ConsistentRead=True,
+        Limit=100,
+        KeyConditionExpression="pk=:pk AND begins_with(sk,:prefix)",
+        ExpressionAttributeValues={":pk": key("")["pk"], ":prefix": {"S": "JOB#"}},
+        ProjectionExpression="sk, #phase, expires",
+        ExpressionAttributeNames={"#phase": "phase"},
+    )
+    checked = 0
+    for row in page["Items"]:
+        if (
+            row["phase"]["S"] not in ("queued", "running")
+            or int(row["expires"]["N"]) <= time.time()
+        ):
+            continue
+        try:
+            current_job(db, table, row["sk"]["S"][4:], reconcile=True)
+            checked += 1
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+    checkpoint = key("MAINTENANCE")
+    previous = read(db, table, "MAINTENANCE") or {}
+    removed, cursor = reclaim(db, table, previous.get("cursor", {}).get("M"))
+    if cursor:
+        checkpoint["cursor"] = {"M": cursor}
+    db.put_item(TableName=table, Item=checkpoint)
+    return {"checked": checked, "removed": removed}
 
 
 def handler(event, context):
@@ -410,6 +453,16 @@ def handler(event, context):
     ):
         raise RuntimeError("Mumbai required")
     db = boto3.client("dynamodb", region_name="ap-south-1")
+    if os.getenv("FUNCTION_KIND") == "maintenance":
+        if event != {"task": "maintenance-v1"}:
+            raise ValueError("Unexpected maintenance event")
+        result = maintain(db, table)
+        print(
+            json.dumps(
+                {"event": "maintenance", "request_id": context.aws_request_id, **result}
+            )
+        )
+        return result
     if "Records" in event:
         if os.getenv("FUNCTION_KIND") == "planner":
             return consume(event["Records"], db, table)

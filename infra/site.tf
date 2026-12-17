@@ -54,7 +54,7 @@ variable "github" {
   type    = object({ repository = string, oidc_provider_arn = string })
   default = null
   validation {
-    condition     = var.github == null ? true : can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github.repository))
+    condition     = var.github == null ? true : var.github.repository == "Yogesh07garg/WarningLoop" && can(regex("^arn:aws:iam::[0-9]{12}:oidc-provider/token[.]actions[.]githubusercontent[.]com$", var.github.oidc_provider_arn))
     error_message = "A single repository is required."
   }
 }

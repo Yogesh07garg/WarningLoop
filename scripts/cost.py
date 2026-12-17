@@ -158,3 +158,44 @@ if __name__ == "__main__":
             round(total * 90 * 0.18, 2),
             round(total * 90 * 1.18, 2),
         )
+
+    # Gate33 uses a new table, 2 hours active and storage rounded up to a day.
+    for days, calls, jobs, ticks in [(1, 4000, 20, 60), (4, 20000, 100, 120)]:
+        costs = estimate(
+            days,
+            calls,
+            jobs * 3,
+            90,
+            1,
+            2.8,
+            100000 + calls + 12000 + ticks * 10,
+            200000 + ticks * 220,
+            150000,
+            days * 25000,
+            4000,
+            0.1,
+            4,
+            1,
+            0.5,
+            1,
+            3,
+        )
+        costs.update(
+            {
+                "preflight": calls * 1.05e-6,
+                "two additional alarms": 0.20 * days / 30,
+                "maintenance": ticks * (25 * 0.0000166667 + 0.0000002),
+                "extra state versions and locks": 0.25 * 0.025 * days / 30
+                + 2000 * 0.000005,
+                "notification and bootstrap contingency": 0.10,
+            }
+        )
+        total = sum(costs.values())
+        uncertain = costs["Pipes + custom events"] + 0.10
+        print(
+            "gate33",
+            days,
+            round(total, 4),
+            round(100 * 1.05 * (0.18 * total + uncertain), 2),
+            round(100 * 1.05 * 1.18 * total, 2),
+        )

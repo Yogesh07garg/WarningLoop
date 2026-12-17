@@ -63,4 +63,4 @@ def test_rollback():
         promote(c, image.replace("ap-south-1", "invalid"))
     with pytest.raises(RuntimeError, match="smoke failed"):
         promote(c, image)
-    assert len(c.images) == 3 and set(c.images.values()) == {"old"}
+    assert len(c.images) == 4 and set(c.images.values()) == {"old"}

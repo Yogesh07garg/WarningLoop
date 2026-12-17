@@ -41,7 +41,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'frontend'
+    if: github.repository == 'Yogesh07garg/WarningLoop' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'frontend'
     environment: drill
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -85,7 +85,7 @@ jobs:
 
   backend:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'backend'
+    if: github.repository == 'Yogesh07garg/WarningLoop' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'backend'
     environment: drill-backend
     runs-on: ubuntu-24.04
     timeout-minutes: 15

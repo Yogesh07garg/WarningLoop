@@ -15,7 +15,7 @@ variable "subjects" {
 }
 locals {
   name      = "warningloop-drill"
-  functions = toset(["api", "worker", "planner"])
+  functions = toset(["api", "worker", "planner", "maintenance"])
   issuer    = "https://cognito-idp.${var.region}.amazonaws.com/${aws_cognito_user_pool.users.id}"
 }
 resource "aws_cognito_user_pool" "users" {
@@ -61,19 +61,18 @@ resource "aws_iam_role_policy" "fn" {
   role     = aws_iam_role.fn[each.key].id
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.function[each.key].arn}:*" },
-    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem"] : concat(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"], each.key == "api" ? ["dynamodb:UpdateItem"] : []), Resource = aws_dynamodb_table.drill.arn }
-  ], each.key != "api" ? [{ Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = each.key == "planner" ? aws_sqs_queue.planning.arn : aws_sqs_queue.events.arn }] : []) })
+    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem", "dynamodb:UpdateItem"] : concat(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"], each.key == "maintenance" ? ["dynamodb:Query", "dynamodb:DeleteItem", "dynamodb:UpdateItem"] : each.key == "api" ? ["dynamodb:UpdateItem"] : []), Resource = aws_dynamodb_table.drill.arn }
+  ], contains(["worker", "planner"], each.key) ? [{ Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = each.key == "planner" ? aws_sqs_queue.planning.arn : aws_sqs_queue.events.arn }] : []) })
 }
 resource "aws_lambda_function" "fn" {
-  for_each                       = local.functions
-  function_name                  = "${local.name}-${each.key}"
-  role                           = aws_iam_role.fn[each.key].arn
-  package_type                   = "Image"
-  image_uri                      = var.image_uri
-  architectures                  = ["x86_64"]
-  timeout                        = each.key == "planner" ? 90 : 25
-  memory_size                    = 1024
-  reserved_concurrent_executions = 2
+  for_each      = local.functions
+  function_name = "${local.name}-${each.key}"
+  role          = aws_iam_role.fn[each.key].arn
+  package_type  = "Image"
+  image_uri     = var.image_uri
+  architectures = ["x86_64"]
+  timeout       = each.key == "planner" ? 90 : 25
+  memory_size   = 1024
   environment {
     variables = { CALLBACK_CONFIG = each.key == "api" && var.enable_callback_parameters ? "ssm" : "off", TABLE = aws_dynamodb_table.drill.name, ISSUER = local.issuer, CLIENT_ID = aws_cognito_user_pool_client.web.id, SUBJECTS = each.key == "api" ? jsonencode(var.subjects) : "{}", FUNCTION_KIND = each.key }
   }

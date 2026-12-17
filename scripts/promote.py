@@ -32,6 +32,7 @@ def promote(client, image):
         for name in (
             "warningloop-drill-planner",
             "warningloop-drill-worker",
+            "warningloop-drill-maintenance",
             "warningloop-drill-api",
         ):
             old, revision = inspect(name)
