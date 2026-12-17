@@ -115,6 +115,7 @@ def measure(
         assert validate(g, workers, rows, routes)
         missed = result.pop("unassigned")
         log(
+            selected_scores=[rows[x["id"]]["score"] for route in routes for x in route],
             matrix_s=matrix.matrix_s,
             real=real,
             n=n,
@@ -163,6 +164,7 @@ def measure(
         assert validate(g, workers, rows, result["routes"])
         log(
             dynamic=True,
+            real=real,
             **metrics(g, rows, workers, result["routes"], old),
             seed=number,
             n=n,

@@ -314,6 +314,7 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
         # One score point dominates all possible travel and stability costs.
         scale = 1 + sum(w.end + penalty * w.capacity for w in workers)
         urgent = 1 + sum(r["score"] for r in rows.values())
+        fallback_value = 0
         for k, w in enumerate(workers):
             group = []
             for m, opt in enumerate(choices):
@@ -323,15 +324,19 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
                 for j, (i, _, sec) in enumerate(opt[k]):
                     visits.setdefault(i, []).append(x)
                     benefit = rows[i]["score"] + urgent * bool(rows[i].get("help"))
-                    objective.append(
-                        x
-                        * (
-                            benefit * scale
-                            - sec
-                            - penalty * int(i in old and old[i] != (k, j))
-                        )
+                    value = (
+                        benefit * scale
+                        - sec
+                        - penalty * int(i in old and old[i] != (k, j))
                     )
+                    objective.append(x * value)
+                    if m == 0:
+                        fallback_value += value
                 if opt[k]:
+                    if m == 0:
+                        fallback_value -= travel.back(
+                            rows[opt[k][-1][0]]["node"], w.home
+                        )
                     objective.append(
                         -x * travel.back(rows[opt[k][-1][0]]["node"], w.home)
                     )
@@ -339,6 +344,8 @@ def solve(travel, workers, rows, previous=(), mode="solver", budget=1.0, penalty
             picks.append(group)
         for group in visits.values():
             model.add_at_most_one(group)
+        # A time-limited feasible incumbent must never regress below greedy.
+        model.add(sum(objective) >= fallback_value)
         model.maximize(sum(objective))
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = budget
