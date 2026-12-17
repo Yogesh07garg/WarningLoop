@@ -66,7 +66,10 @@ def connect():
  CREATE TABLE IF NOT EXISTS alert_epoch(id INTEGER PRIMARY KEY,revision INTEGER);
  CREATE TABLE IF NOT EXISTS reply_actions(token TEXT PRIMARY KEY REFERENCES bindings(token) ON DELETE CASCADE, action TEXT);
  CREATE TABLE IF NOT EXISTS pending_status(recipient TEXT, external TEXT, status TEXT, expires INTEGER, PRIMARY KEY(recipient,external,status));
- PRAGMA user_version=5;
+ CREATE TABLE IF NOT EXISTS subscriptions(epoch INTEGER,subject INTEGER,PRIMARY KEY(epoch,subject));
+ CREATE TABLE IF NOT EXISTS notices(seq INTEGER PRIMARY KEY AUTOINCREMENT,epoch INTEGER,subject INTEGER,digest TEXT,reference TEXT,detail TEXT,expires REAL,status TEXT,UNIQUE(epoch,subject,digest));
+ CREATE TABLE IF NOT EXISTS cap_snapshot(id INTEGER PRIMARY KEY,attempt REAL,history TEXT);
+ PRAGMA user_version=6;
  PRAGMA foreign_keys=ON;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
@@ -314,6 +317,8 @@ def change(
         s = json.loads(body)
         act(s, role, action, a)
         if action in ("reset", "delhi", "large"):
+            c.execute("DELETE FROM subscriptions")
+            c.execute("DELETE FROM notices")
             c.execute("UPDATE alert_epoch SET revision=? WHERE id=1", (v + 1,))
             c.execute("UPDATE outbox SET state='EXPIRED' WHERE state='QUEUED'")
         c.execute("DELETE FROM operations WHERE created<datetime('now','-7 days')")
@@ -334,10 +339,21 @@ def change(
 def preview(authorization: str = Header("")):
     if identity(authorization) != "coordinator":
         raise HTTPException(403, "Coordinator only")
+    from datetime import UTC, datetime
+
     from .alerts import refresh, targets
+    from .notices import reconcile
 
     data = refresh()
-    with closing(connect()) as c:
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        attempt = data["attempt"]
+        changed = c.execute(
+            """INSERT INTO cap_snapshot VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,history=excluded.history WHERE excluded.attempt>=cap_snapshot.attempt""",
+            (attempt, json.dumps([] if data["stale"] else data["history"])),
+        ).rowcount
+        if changed:
+            reconcile(c, data["history"], datetime.now(UTC))
         version, body = c.execute("SELECT version,body FROM drill").fetchone()
     rows = json.loads(body)["rows"]
     for record in data["history"]:
@@ -347,6 +363,79 @@ def preview(authorization: str = Header("")):
             ):
                 info["matched"] = sum(targets(info, r["point"]) for r in rows)
     return reply(data, version)
+
+
+@app.get(prefix + "/notifications")
+def notifications(authorization: str = Header(""), before: int = 2**63 - 1):
+    from .notices import history
+
+    if identity(authorization) != "household":
+        raise HTTPException(403, "Household only")
+    if not 0 < before < 2**63:
+        raise HTTPException(422, "Invalid cursor")
+    with closing(connect()) as c, c:
+        c.execute("BEGIN")
+        version = c.execute("SELECT version FROM drill").fetchone()[0]
+        return reply(history(c, 0, before), version)
+
+
+class NoticeAction(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["subscribe", "withdraw", "activate", "cancel"]
+    digest: str = Field(default="", pattern="^[a-f0-9]{64}$")
+    reviewed: bool
+
+
+@app.post(prefix + "/notifications")
+def notice_action(
+    a: NoticeAction, authorization: str = Header(""), if_match: int = Header()
+):
+    from datetime import UTC, datetime
+
+    from .notices import publish
+
+    role = identity(authorization)
+    household = a.action in ("subscribe", "withdraw")
+    if not a.reviewed or role != ("household" if household else "coordinator"):
+        raise HTTPException(403, "Role and review required")
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        version, epoch = c.execute(
+            "SELECT version,revision FROM drill JOIN alert_epoch USING(id)"
+        ).fetchone()
+        if version != if_match:
+            raise HTTPException(409, "Reload the current exercise")
+        if a.action == "subscribe":
+            count = c.execute(
+                "INSERT OR IGNORE INTO subscriptions VALUES(?,0)", (epoch,)
+            ).rowcount
+        elif a.action == "withdraw":
+            c.execute("DELETE FROM notices WHERE epoch=? AND subject=0", (epoch,))
+            count = c.execute(
+                "DELETE FROM subscriptions WHERE epoch=? AND subject=0", (epoch,)
+            ).rowcount
+        elif a.action == "cancel":
+            count = c.execute(
+                "UPDATE notices SET status='Withdrawn' WHERE epoch=? AND digest=? AND status='Active'",
+                (epoch, a.digest),
+            ).rowcount
+        else:
+            row = c.execute("SELECT attempt,history FROM cap_snapshot").fetchone()
+            if not row or not 0 <= time.time() - row[0] <= 300:
+                raise HTTPException(409, "Refresh source first")
+            try:
+                count = publish(c, json.loads(row[1]), a.digest, datetime.now(UTC))
+            except ValueError as exc:
+                raise HTTPException(409, "Revision unavailable") from exc
+        result = reply(
+            {"mode": "DRILL", "action": "notifications/" + a.action, "changed": count},
+            version,
+        )
+        c.execute(
+            "INSERT INTO operations(actor,key,input,result) VALUES(?,?,?,?)",
+            (role, str(uuid.uuid4()), a.digest, json.dumps(result)),
+        )
+        return result
 
 
 @app.get(prefix + "/audit")
@@ -422,6 +511,8 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
 
     from .providers import DeliveryStatus, reconcile, redeem, verify
 
+    if provider == "telegram" and os.getenv("TELEGRAM_MODE", "webhook") != "webhook":
+        raise HTTPException(503, "Webhook disabled")
     secret = os.getenv(
         "TELEGRAM_WEBHOOK_SECRET" if provider == "telegram" else "WHATSAPP_APP_SECRET"
     )

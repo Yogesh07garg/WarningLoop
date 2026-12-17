@@ -118,6 +118,11 @@ def parse(raw, source):
                     "name": field(area, "areaDesc"),
                     "polygons": polygons,
                     "circles": circles,
+                    "geocodes": [
+                        [field(code, "valueName"), field(code, "value")]
+                        for code in area.findall(NS + "geocode")
+                        if field(code, "valueName") and field(code, "value")
+                    ],
                 }
             )
         variants.append({**v, "areas": areas})
@@ -133,7 +138,16 @@ def parse(raw, source):
     }
 
 
-def targets(info, location):
+def targets(info, location, verified_codes=()):
+    """Exact namespace/value matches only. Never infer codes from place names."""
+    if any(
+        tuple(code) in verified_codes
+        for area in info["areas"]
+        for code in area.get("geocodes", [])
+    ):
+        return True
+    if location is None:
+        return False
     return any(
         any(Polygon(p).covers(Point(location)) for p in a["polygons"])
         or any(metres(center, location) <= km * 1000 for center, km in a["circles"])
