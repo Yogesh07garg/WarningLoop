@@ -170,3 +170,9 @@ Road geometry © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.or
 |npm tinyglobby|0.2.17|MIT|
 |npm typescript|7.0.2|Apache-2.0|
 |npm vite|8.4.4|MIT|
+
+## Distribution check · 18 December 2026
+
+frontend/cache.mjs now collects the installed LICENSE files and exact versions for React, React DOM, Scheduler, Leaflet, idb, Lucide React and Tailwind in dist/THIRD-PARTY.txt on build. A missing notice fails the build. The grid checkout uses no third-party map tiles or raster. This review covers application dependencies in the browser bundle. The native wheel and Lambda base image redistribution review and independent public setup remain open. Keep Delhi and JRC inputs private.
+
+scripts/public_scan.py inventories reachable commits, blobs and tracked working files with credential, key, personal path and selected restricted filename patterns. Review findings even on an expected nonzero exit. Replaced the Windows home prefix only in 17 current evidence files with %USERPROFILE%. No changes to assertions or measurements. Private original history still includes the paths and commit email. Treat the email as a participant privacy choice. The mirror proposal in evidence/gate33.md remains unexecuted.
