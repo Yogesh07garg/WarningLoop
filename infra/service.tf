@@ -1,8 +1,8 @@
 variable "image_uri" {
   type = string
   validation {
-    condition     = can(regex("@sha256:[a-f0-9]{64}$", var.image_uri))
-    error_message = "Use an immutable ECR digest."
+    condition     = can(regex("^[0-9]{12}[.]dkr[.]ecr[.]ap-south-1[.]amazonaws[.]com/[a-z0-9_./-]+@sha256:[a-f0-9]{64}$", var.image_uri))
+    error_message = "Use an immutable Mumbai ECR digest."
   }
 }
 variable "subjects" {

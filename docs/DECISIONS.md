@@ -3,3 +3,10 @@ Use existing root over older extraction instructions. Historical feasibility is 
 
 ## Evidence policy
 Run roads01 uses only original public OSM source bytes as data. The prior experiment transformations, code and computed matrices were excluded. F01 reads only the first linked CAP per sample to bound source load and cannot claim complete coverage. Synthetic help is treated as urgent by the local benchmark. The local solver considers a finite set of candidate routes. Its status describes that restricted model. A Hindi draft may be used for rehearsal only with explicit draft labeling. Official text remains as received.
+## Mumbai and private source assets
+
+The participant selected ap-south-1. This overrides earlier Virginia pricing assumptions. See MUMBAI.md. IAM and CloudFront are global. No custom certificate approval.
+
+Keep the CEMS/JRC layer private. For a lawfully acquired matching tile set WARNINGLOOP_RASTER to the private absolute path of ID184_N30_E70_RP100_depth_reclass.tif and run .venv\Scripts\python -m backend.hazard before starting. SHA-256, EPSG:4326 and nodata 255 are checked. Attribute European Commission JRC / Copernicus Emergency Management Service, Global Flood Hazard Maps, RP100. The [publisher workshop](https://global-flood.emergency.copernicus.eu/media/events/6/glofas_floodmaps_workshop24.pdf) describes modeled return periods and depth categories. Exact raw legend, version and redistribution authorization remain unresolved. Do not infer safe land from missing data or include tiles or derived polygons in deployment.
+
+For roads set WARNINGLOOP_OSM to a private copy of the exact roads.osm snapshot and run .venv\Scripts\python -c "from backend.roads import delhi; print(len(delhi()))". A new [OSM export](https://www.openstreetmap.org/export) requires reviewed hash, bounding box, date, connectivity and benchmark rerun. Never scrape map tiles. Retain [OpenStreetMap contributors attribution and ODbL](https://www.openstreetmap.org/copyright) on maps and exports and make distributed adapted databases available under ODbL with source and transformation instructions.

@@ -9,7 +9,7 @@ Student verification is participant-confirmed complete. No repeat verification r
 |Before any send|Confirm which test channel and recipient you control, consent duration and authorization for a single labelled drill. Do not share the recipient number here. Configure secrets locally with the operator once protected callback hosting is ready.|Verified webhook or Telegram polling path, actual test receipt and button response in redacted logs. No present delivery evidence.|5–10 minutes per channel. Stop if there is any charge.|
 |When phone available|Use the USB procedure below on the Motorola. Test one household and one volunteer. Record pass/failure, Android and Chrome versions, timestamps and latency without location or identifiers.|Physical-device evidence separate from Edge.|15–25 minutes. No paid service.|
 |Before authoritative use|Have a fluent reviewer compare EN/HI transcript and playback for place, time, numbers and negation. Only source-provided original safety text may be displayed without translated-template approval. Have a qualified coordinator review priority weights.|Explicit sign-off or corrections. No automated safety translation.|10–20 minutes with a volunteer reviewer. No spending authorized.|
-|Before cloud work|Check AWS Billing → Credits for balance, expiry and service eligibility. Confirm preferred region, root MFA, temporary scoped Identity Center access and GitHub repository/environment administrator access. Do not create root keys. Check [cost assumptions](CLOUD.md).|Redacted balance and region confirmation. Approval is separate, after reviewing a final plan. No publication or provisioning yet.|15–25 minutes. Review is free. Cloud work can incur charges.|
+|Before cloud work|Check AWS Billing → Credits for balance, expiry and service eligibility. Mumbai is selected. Confirm root MFA, temporary scoped Identity Center access and GitHub repository/environment administrator access. Do not create root keys. Check [cost assumptions](CLOUD.md).|Redacted balance and region confirmation. Approval is separate, after reviewing a final plan. No publication or provisioning yet.|15–25 minutes. Review is free. Cloud work can incur charges.|
 
 ## Private Android rehearsal
 
@@ -38,3 +38,17 @@ try {
 This reads one batch without sending messages. Repeat after an approved test message and private button response. Only a previously bound, unexpired callback can record a response. A configured TELEGRAM_WEBHOOK_SECRET or active remote webhook prevents polling. Do not delete a webhook automatically. The offset advances locally in the same transaction as the result. The next poll confirms the previous offset at Telegram. Stop on unknown state.
 
 For webhook-only testing use a separate clean process. Set TELEGRAM_MODE to webhook and TELEGRAM_WEBHOOK_SECRET with Read-Host -MaskInput. For Meta set WHATSAPP_APP_SECRET the same way and set WHATSAPP_VERIFY_TOKEN with a separate random challenge value. Keep all credentials off the command line. No callback host, real recipient or send is approved here.
+## Local one-message trial
+
+Use a dedicated empty Telegram bot and your own consenting private chat. In the project root with the local server running, ensure household zero has a pending receipt and the bot has no webhook or competing poller. Do not reset a drill just to resend. In a second private PowerShell terminal run
+
+~~~powershell
+$env:TELEGRAM_MODE="poll"
+.venv\Scripts\python -m backend.telegram_trial
+~~~
+
+Enter the token at the hidden prompt and verify the username against BotFather. Send the displayed /start challenge to that bot yourself. Only after explicit consent and authorization, type SEND ONE DRILL. Press Request Blankets and Confirm drill receipt separately within 15 minutes, then press the same button again. Expect recorded, recorded and duplicate. Verify open assistance and receipt separately in the coordinator view. Stop using Ctrl+C. Provider acceptance alone proves no receipt. Inspect local warning.db outbox state and bindings.used with reply_actions, never publish the database. On UNKNOWN stop and reconcile manually. No token file required.
+
+WhatsApp still needs separate authorized HTTPS hosting for GET and POST /api/v1/webhooks/whatsapp. Configure the verify token and app secret privately, subscribe to messages, initiate the test conversation, and only after approval use the test number, matching verified recipient, supported version and fresh session. Local challenge, signature and reconciliation fixtures cannot establish delivery.
+
+For Android run npm.cmd --prefix frontend run build then .\scripts\start.ps1. With platform tools run .\scripts\android.ps1 in another terminal, or use the Chrome procedure above. The script records only manual observations under ignored evidence/private. For duplicate retry disconnect immediately after submitting and verify one logical result on reconnect. Test TalkBack labels, focus sequence, 200% text and reachability. Do not mark a retry proven without observing the retry.

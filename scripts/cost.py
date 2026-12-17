@@ -1,0 +1,77 @@
+"""Mumbai public USD list rates. No account access."""
+
+
+def estimate(
+    days,
+    api,
+    jobs,
+    seconds,
+    gb,
+    images,
+    wr,
+    rr,
+    stream,
+    polls,
+    events,
+    logs,
+    users,
+    cdn,
+    out,
+):
+    m = days / 30
+    return {
+        "Lambda": (api * 0.5 + jobs * seconds * gb) * 0.0000166667
+        + (api + jobs) * 0.0000002,
+        "HTTP": api * 0.00000105,
+        "ECR": images * 0.10 * m,
+        "Dynamo": (wr * 0.71 + rr * 0.1425 + stream * 0.228) / 1e6 + 0.285 * 0.1 * m,
+        "SQS": polls * 0.4 / 1e6,
+        "Pipes + custom events": events * 1.42 / 1e6,
+        "Logs + alarm": logs * (0.67 + 0.03 * m) + 0.10 * m,
+        "Essentials": users * 0.015,
+        "S3": 0.25 * 0.025 * m + 1000 * 0.000005 + api * 0.0000004,
+        "CloudFront": cdn * 0.109 + api * 0.0000012,
+        "Transfer": out * 0.1093,
+        "Secrets": 2 * 0.4 * m + api * 0.000005,
+    }
+
+
+if __name__ == "__main__":
+    for scenario in [
+        (
+            30,
+            20000,
+            100,
+            15,
+            1,
+            2.8,
+            100000,
+            200000,
+            100000,
+            300000,
+            2000,
+            0.1,
+            4,
+            1,
+            0.5,
+        ),
+        (
+            60,
+            200000,
+            500,
+            60,
+            2,
+            5.6,
+            1000000,
+            2000000,
+            1000000,
+            1500000,
+            50000,
+            2,
+            40,
+            10,
+            5,
+        ),
+    ]:
+        costs = estimate(*scenario)
+        print(scenario, costs, sum(costs.values()), sum(costs.values()) * 1.18)
