@@ -186,6 +186,7 @@ def scoped(s, role, v):
         s["edges"] = list(delhi().edges)
     if role == "household":
         s = {
+            "scenario": s.get("scenario"),
             "roads": s.get("roads", False),
             "rows": s["rows"][:1],
             "clock": s["clock"],
@@ -325,13 +326,21 @@ def act(s, role, action, a, optimize=None):
         elif action == "advance":
             s["clock"] = min(s["clock"] + 300, 7200)
             update_window(s)
+            if s.get("scenario"):
+                from .scenarios import step as scenario_step
+
+                scenario_step(s)
 
             if s["clock"] >= 7200:
                 s.update(approved=False, route=[], summary=None, paused=True)
                 return
         elif action == "reset" and a.reviewed:
+            from .scenarios import SCENARIOS, scenario
+
+            if a.category and a.category not in SCENARIOS:
+                raise HTTPException(422, "Unknown scenario")
             s.clear()
-            s.update(seed(a.number))
+            s.update(scenario(a.number, a.category) if a.category else seed(a.number))
             return
         elif action in ("delhi", "large") and a.reviewed:
             try:

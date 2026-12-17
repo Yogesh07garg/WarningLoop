@@ -115,7 +115,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.get_by_text("Request help").click()
     h.get_by_text("Pending · help", exact=False).first.wait_for()
     c.get_by_text("Warm clothing · Record fulfillment").wait_for()
-    c.get_by_text("Advance 5 min").click()
+    c.get_by_role("button", name="Advance 5 min").click()
     c.get_by_text("Drill updated · advance").wait_for()
     h.context.set_offline(False)
     h.get_by_text("Discard conflict").wait_for()
@@ -306,6 +306,16 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     with c.expect_response("**/alerts/import"):
         c.get_by_role("button", name="Check SACHET").click()
     print("Source preview outage intercepted locally")
+    c.get_by_label("Timed exercise").select_option("Flood")
+    c.get_by_role("button", name="Start timed exercise").click()
+    c.get_by_role("heading", name="Flood", exact=True).wait_for()
+    c.get_by_role("button", name="Advance 5 min").click()
+    c.get_by_text("5 min ·", exact=False).filter(
+        has_text="simulated receipts"
+    ).wait_for()
+    h.reload()
+    h.get_by_text("Synthetic drill. Flood", exact=False).wait_for()
+    print("Synthetic flood clock and household transcript verified", flush=True)
     print(sorted(requests.items()))
     browser.close()
     server.should_exit = True

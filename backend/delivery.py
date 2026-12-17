@@ -58,6 +58,7 @@ def enqueue(c, dest, expected, *, approved=False):
         ).fetchone()
         if (
             version != expected
+            or json.loads(body).get("scenario")
             or json.loads(body)["rows"][0]["ack"]
             or not json.loads(body)["rows"][0].get("consent", True)
         ):

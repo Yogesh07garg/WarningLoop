@@ -80,6 +80,8 @@ type State = {
     meters?: number;
   }[];
   seed: number;
+  scenario?: string;
+  timeline?: { minute: number; events: string[] }[];
 };
 import { api, callback, hosted, signIn, signOut } from "./identity";
 const label = (id: number) => "H-" + String(id + 1).padStart(3, "0");
@@ -456,13 +458,21 @@ function Dashboard({ token }: { token: string }) {
     };
   }, []);
   const [hindi, setHindi] = useState(false);
-  const warning = hindi
+  const winterWarning = hindi
     ? "यह एक अभ्यास है। " +
       (s?.roads ? "दिल्ली" : "लखनऊ") +
       " में शीत लहर का अभ्यास। संदेश मिलने की पुष्टि करें या सहायता माँगें। कोई आपातकालीन सेवा नहीं भेजी जाएगी।"
     : s?.roads
       ? baseWarning.replace("Lucknow", "Delhi")
       : baseWarning;
+  const warning =
+    s?.scenario && s.scenario !== "Cold wave"
+      ? hindi
+        ? "यह लखनऊ में " +
+          (s.scenario === "Flood" ? "बाढ़" : "लू") +
+          " का अभ्यास है। संदेश मिलने की पुष्टि करें या सहायता माँगें। कोई आपातकालीन सेवा नहीं भेजी जाएगी।"
+        : baseWarning.replace("Severe cold wave", s.scenario)
+      : winterWarning;
   if (!s)
     return (
       <main role={error ? "alert" : "status"}>{error || "Opening drill…"}</main>
@@ -519,7 +529,7 @@ function Dashboard({ token }: { token: string }) {
       <div className="banner">
         <Snowflake size={40} />
         <div>
-          <h1>Severe cold wave</h1>
+          <h1>{s.scenario || "Severe cold wave"}</h1>
           {s.roads ? "Central Delhi" : "Lucknow, Uttar Pradesh"} · Synthetic
           scenario · Outreach by 20:00 IST
         </div>
@@ -711,6 +721,61 @@ function Dashboard({ token }: { token: string }) {
                       max={rows.length}
                     />
                   </div>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const fields = new FormData(event.currentTarget);
+                      if (
+                        confirm(
+                          "Replace the current drill with 500 synthetic households and a timed exercise?",
+                        )
+                      )
+                        send(
+                          "reset",
+                          0,
+                          String(fields.get("hazard")),
+                          true,
+                          Number(fields.get("seed")),
+                        );
+                    }}
+                  >
+                    <label>
+                      Timed exercise
+                      <select name="hazard">
+                        <option>Cold wave</option>
+                        <option>Flood</option>
+                        <option>Heatwave</option>
+                      </select>
+                    </label>
+                    <label>
+                      Replay seed
+                      <input
+                        name="seed"
+                        type="number"
+                        min="0"
+                        max="999999"
+                        required
+                        defaultValue={17}
+                      />
+                    </label>
+                    <button>Start timed exercise</button>
+                  </form>
+                  {s.scenario && (
+                    <div>
+                      <p>
+                        Use Advance 5 min to step through 30 minutes. Synthetic
+                        receipts exclude H-001. Winter scoring is unvalidated
+                        for other hazards. No provider sends.
+                      </p>
+                      <ol>
+                        {s.timeline?.map((t) => (
+                          <li key={t.minute}>
+                            {t.minute} min · {t.events.join(" · ")}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                   {s.backup ? (
                     <p>
                       Volunteer 02 /{" "}
