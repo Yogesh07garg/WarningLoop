@@ -15,3 +15,9 @@ Run the following from the project root on Windows. No provider credentials are 
 .venv\Scripts\python -m tests.browser
 ~~~
 The first suite uses fixture transports and a child process that exits with code 27 after a durable claim. The second uses a temporary SQLite database and desktop Edge. It needs the verified OSM and JRC files referenced by backend/roads.py and backend/hazard.py. Public distribution of the raster remains blocked. No real delivery or Android validation follows from these checks.
+
+## Mixed queue · operator only after approval
+
+Verify temporary identity, Mumbai, table and DLQ against the private stack manifest. Stop producers first. Receive a single message into restricted storage outside the checkout. Retain the receipt privately and never copy payloads into logs. Run python -m scripts.review_dead PRIVATE_FILE against that AWS CLI JSON result. Only a current table stream ARN, matching drill keys and durable insertion or queued job qualify. Quarantine malformed, expired, ambiguous, transformed or stale events for inspection. Check the redacted correlation against the affected operation or job before a separate operator approves python -m scripts.review_dead PRIVATE_FILE --approve REVIEW_HASH. Never bulk redrive. An audit must match the durable version. A planning recovery consumes a normal recovery attempt and still needs worker completion and coordinator review. Verify the resulting audit or job before separately deleting only that receipt with a current handle. No automatic deletion. Review hashes bind the record, they confer no IAM permission.
+
+Local run dlq36 · DynamoDB Local audit 61b53085-db1d-4005-af00-c6d4487ed459. python -m tests.cloud_local confirmed one audit after duplicate replay, rejected wrong source and bad approval, requeued one due job and denied a second replay. Actual Pipe failure envelopes and permissions remain unverified.

@@ -130,6 +130,47 @@ def run():
     assert db.scan(TableName=table)["Count"] == len(items) + 2
     assert cloud.read(db, table, "LIMIT#audit")["usedUnits"] == cloud.number(2)
 
+    from backend.redrive import inspect_message, replay
+
+    stream = "fixture-stream"
+
+    def envelope(row):
+        return {
+            "MessageId": str(uuid.uuid4()),
+            "Body": json.dumps(
+                {
+                    "eventName": "INSERT",
+                    "eventSourceARN": stream,
+                    "dynamodb": {"Keys": cloud.key(row["sk"]["S"]), "NewImage": row},
+                }
+            ),
+        }
+
+    audit_message = envelope(op)
+    review, _ = inspect_message(db, table, audit_message, stream)
+    assert review["kind"] == "audit"
+    for _ in range(2):
+        assert (
+            replay(db, table, audit_message, stream, approved=review["review"])
+            == "audit confirmed"
+        )
+    assert (
+        len(
+            [
+                r
+                for r in db.scan(TableName=table)["Items"]
+                if r["sk"]["S"].startswith("AUDIT#")
+            ]
+        )
+        == 1
+    )
+    for source, approval in [("wrong", review["review"]), (stream, "invalid")]:
+        try:
+            replay(db, table, audit_message, source, approved=approval)
+        except ValueError:
+            continue
+        raise AssertionError("Unreviewed message accepted")
+
     def submit(revision=2):
         identifier = str(uuid.uuid4())
         headers = {"idempotency-key": identifier, "if-match": str(revision)}
@@ -138,6 +179,28 @@ def run():
         )
         return identifier
 
+    dead_id = submit()
+    dead_row = cloud.current_job(db, table, dead_id)
+    dead_row["dispatchAfter"] = cloud.number(0)
+    db.put_item(TableName=table, Item=dead_row)
+    dead_message = envelope(dead_row)
+    review, _ = inspect_message(db, table, dead_message, stream)
+    assert review["kind"] == "planning"
+    assert replay(
+        db, table, dead_message, stream, approved=review["review"]
+    ).startswith("queued")
+    try:
+        replay(db, table, dead_message, stream, approved=review["review"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Repeated planner replay")
+    assert cloud.transition(
+        db, table, cloud.current_job(db, table, dead_id), "cancelled"
+    )
+    print(
+        "Mixed DLQ: scoped audit deduplication, rejected mismatch, single job redispatch"
+    )
     cancelled = submit()
     lost = cloud.current_job(db, table, cancelled)
     lost["dispatchAfter"] = cloud.number(0)
