@@ -158,7 +158,9 @@ function GridMap({ state }: { state: State }) {
 }
 function App() {
   const [token, setToken] = useState(
-      sessionStorage.getItem("drillToken") || "",
+      hosted && !sessionStorage.getItem("drillScope")
+        ? ""
+        : sessionStorage.getItem("drillToken") || "",
     ),
     [error, setError] = useState("");
   useEffect(() => {
@@ -207,6 +209,7 @@ function App() {
                 );
               sessionStorage.removeItem("drillToken");
               sessionStorage.removeItem("drillRole");
+              sessionStorage.removeItem("drillScope");
               setToken("");
               if (hosted) signOut();
             }}
@@ -280,6 +283,11 @@ function Dashboard({ token }: { token: string }) {
       await sync(role, token);
       const r = await request("inbox", { headers });
       if (sessionStorage.getItem("drillToken") !== token) return;
+      if (hosted && r.storageScope !== sessionStorage.getItem("drillScope"))
+        throw Object.assign(
+          Error("Account assignment changed. Sign in again."),
+          { status: 403 },
+        );
       if (r.version > latest.current) {
         apply(r);
         await save(role, r);
@@ -318,10 +326,13 @@ function Dashboard({ token }: { token: string }) {
     }
     load().catch((e) => setError("Storage unavailable " + String(e)));
     const timer = setInterval(refresh, 2000);
+    const disconnected = () => setError("Offline · cached drill may be stale");
+    window.addEventListener("offline", disconnected);
     window.addEventListener("online", refresh);
     return () => {
       clearInterval(timer);
       window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", disconnected);
     };
   }, [token]);
   const [positions, showPositions] = useState<string[]>([]);
@@ -434,9 +445,8 @@ function Dashboard({ token }: { token: string }) {
             outreach: "Outreach",
             routes: "Routes",
             controls: "Volunteers & drill",
-            ...(hosted
-              ? {}
-              : { source: "Official alerts", results: "Benchmarks & audit" }),
+            source: "Official alerts",
+            ...(hosted ? {} : { results: "Benchmarks & audit" }),
           }).map(([id, title]) => (
             <a
               key={id}
@@ -860,7 +870,9 @@ function Dashboard({ token }: { token: string }) {
             <article id="routes">
               {(s.role === "volunteer" || s.role === "backup") && h && (
                 <>
-                  <h2 className="next">Next · {label(h.id)}</h2>
+                  <h2 className="next">
+                    {error ? "Last saved visit" : "Next"} · {label(h.id)}
+                  </h2>
                   <p>{h.help.join(", ") || "Receipt follow-up"}</p>
                   <div className="flex flex-wrap gap-2">
                     {s.started == null ? (
@@ -894,7 +906,19 @@ function Dashboard({ token }: { token: string }) {
                   </div>
                 </>
               )}
-              <h2>{s.approved ? "Approved exercise" : "Route review"}</h2>
+              <h2>
+                {error
+                  ? "Cached route · approval unverified"
+                  : s.approved
+                    ? "Approved exercise"
+                    : "Route review"}
+              </h2>
+              {error && (
+                <p role="alert">
+                  Do not start or continue a visit. Reconnect to verify the
+                  assignment. You can still record a previous contact.
+                </p>
+              )}
               {s.replanStatus && (
                 <p role="status">
                   Previous route withdrawn · replacement {s.replanStatus}.{" "}
@@ -1173,7 +1197,7 @@ function Dashboard({ token }: { token: string }) {
       {(s.role === "volunteer" || s.role === "backup") && (
         <GPS
           key={h?.id ?? "inactive"}
-          token={s.approved && s.route.length ? token : undefined}
+          token={!error && s.approved && s.route.length ? token : undefined}
           version={version}
         />
       )}

@@ -1,12 +1,12 @@
 # Closure matrix / 17 December 2026
 
-3 PASS, 25 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+4 PASS, 24 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
 |F01|Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded.|PARTIAL|source02 retrieval and expiry | Repeat conditional requests over sustained outage and recovery, confirm source terms and provenance|
 |F02|Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning.|PARTIAL|unit18 CAP lifecycle fixtures and consented copies | Missing ancestor handling, administrative boundaries and combined end-to-end revision regression|
-|F03|Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate.|PARTIAL|browser25 receipt 1.991 s and assistance separate | Verify authenticated duplicate concurrency plus durable multi-recipient history in the integrated product|
+|F03|Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate.|PASS|[receipt26](PROGRESS.md) 1.970 s, independent help, 20 concurrent duplicates, stale reset and wrong target denial | Local single authorized drill household. Multi-recipient history and hosted auth remain open|
 |F04|Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy.|PARTIAL|Synthetic factor breakdown | Missing-factor policy, versioned weights and qualified human review|
 |F05|100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback.|PASS|guard01 90 static + 36 dynamic validated, unit18 role, infeasibility and zero-budget fallback, browser25 proposal and approval, limits02 | Local acceptance met. Hosted operation tracked under F24|
 |F06|Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths.|PARTIAL|Delhi hash and direction checks | Turn and barrier review, raw sample replication, snapping failure UI and reproducible licensed acquisition|

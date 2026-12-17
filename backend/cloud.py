@@ -179,7 +179,12 @@ def dispatch(event, db, table):
                     if job
                     else "expired"
                 )
-        return scoped(body, role, version)
+        result = scoped(body, role, version)
+        # Separate offline queues even when two accounts share the same role.
+        result["storageScope"] = hashlib.sha256(
+            encoded([table, os.environ["ISSUER"], subject, role]).encode()
+        ).hexdigest()
+        return result
     if not path.startswith("/api/v1/drills/current/") or method != "POST":
         raise HTTPException(404, "Unknown operation")
     action = path.split("/")[-1]

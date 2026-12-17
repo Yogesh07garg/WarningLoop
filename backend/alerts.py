@@ -209,6 +209,23 @@ def lifecycle(records, now):
 
 
 def fetch(client, url, cache):
+    # Do not immediately retry a rate-limited request or override Retry-After.
+    try:
+        return fetch_once(client, url, cache)
+    except httpx.HTTPStatusError as exc:
+        if (
+            exc.response.status_code not in (502, 503, 504)
+            or "retry-after" in exc.response.headers
+        ):
+            raise
+    except (httpx.ConnectError, httpx.TimeoutException):
+        time.sleep(0.25)
+        return fetch_once(client, url, cache)
+    time.sleep(0.25)
+    return fetch_once(client, url, cache)
+
+
+def fetch_once(client, url, cache):
     old = cache.get(url, {})
     headers = {}
     if old.get("etag"):
@@ -232,6 +249,15 @@ def fetch(client, url, cache):
         return bytes(data), r.status_code
 
 
+def activation_records(data):
+    if data["stale"]:
+        return []
+    return [
+        {**item, "verified_sample": item["digest"] == data.get("verified")}
+        for item in data["history"]
+    ]
+
+
 def refresh():
     with LOCK:
         stored = (
@@ -249,15 +275,21 @@ def refresh():
         return result
 
 
-def refresh_snapshot(stored):
+def refresh_snapshot(stored, *, transport=None):
     if time.time() - stored.get("attempt", 0) > 300:
         stored.update(
-            attempt=time.time(), stale=True, status="Unavailable", responses=[]
+            attempt=time.time(),
+            stale=True,
+            status="Unavailable",
+            responses=[],
+            verified=None,
         )
         try:
             with httpx.Client(
-                timeout=8,
-                headers={"User-Agent": "WarningLoop/1.0 local student research"},
+                timeout=4,
+                transport=transport,
+                trust_env=False,
+                headers={"User-Agent": "WarningLoop/1.0 student research"},
             ) as client:
                 feed, code = fetch(client, FEED, stored["cache"])
                 stored["responses"].append(code)
@@ -271,14 +303,17 @@ def refresh_snapshot(stored):
                 )
                 if not ids:
                     raise ValueError("No CAP links")
-                url = CAP + ids[0]
+                cursor = stored.get("cursor", 0) % len(ids)
+                url = CAP + ids[cursor]
+                stored["cursor"] = (cursor + 1) % len(ids)
                 raw, code = fetch(client, url, stored["cache"])
                 stored["responses"].append(code)
                 item = parse(raw, url)
                 history = lifecycle([*stored["history"], item], datetime.now(UTC))
                 stored.update(
                     history=history[-25:],
-                    status="One linked CAP sampled",
+                    status=f"Sampled CAP {cursor + 1} of {len(ids)} links",
+                    verified=item["digest"],
                     stale=False,
                     checked=time.time(),
                 )

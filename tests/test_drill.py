@@ -30,6 +30,21 @@ def post(c, h, action, v, key=None, **kw):
     )
 
 
+def test_receipt_replay_after_reset(client):
+    household, coordinator = [
+        login(client, role) for role in ("household", "coordinator")
+    ]
+    key = str(uuid4())
+    first = post(client, household, "ack", 1, key)
+    assert first.is_success
+    assert post(client, coordinator, "reset", 2, reviewed=True).is_success
+    assert post(client, household, "ack", 1, key).json() == first.json()
+    assert post(client, household, "ack", 1).status_code == 409
+    assert post(client, household, "ack", 3, target=1).status_code == 403
+    inbox = client.get("/api/v1/inbox", headers=coordinator).json()
+    assert inbox["version"] == 3 and not inbox["data"]["rows"][0]["ack"]
+
+
 def test_flow(client):
     c = client
     h, o, w = [login(c, k) for k in ("household", "coordinator", "volunteer")]

@@ -23,7 +23,13 @@ def reconcile(c, records, now):
 def publish(c, records, digest, now):
     items = reconcile(c, records, now)
     item = next(
-        (a for a in items if a["digest"] == digest and a["state"] == "Within validity"),
+        (
+            a
+            for a in items
+            if a["digest"] == digest
+            and a.get("verified_sample") is True
+            and a["state"] == "Within validity"
+        ),
         None,
     )
     if not item:

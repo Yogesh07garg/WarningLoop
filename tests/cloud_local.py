@@ -79,6 +79,25 @@ def run():
     assert len(success) == 1
     result, event = success[0]
     assert cloud.dispatch(event, db, table) == result
+    with ThreadPoolExecutor(8) as pool:
+        copies = list(pool.map(lambda _: cloud.dispatch(event, db, table), range(20)))
+    assert all(copy == result for copy in copies)
+    os.environ["SUBJECTS"] = json.dumps(
+        {"resident": "household", "second": "household"}
+    )
+
+    def scope(sub):
+        token = jwt.encode({**claims, "sub": sub}, private, algorithm="RS256")
+        request = {
+            "rawPath": "/api/v1/inbox",
+            "requestContext": {"http": {"method": "GET"}},
+            "headers": {"authorization": "Bearer " + token},
+        }
+        return cloud.dispatch(request, db, table)["storageScope"]
+
+    assert scope("resident") == scope("resident") != scope("second")
+    os.environ["SUBJECTS"] = json.dumps({"resident": "household"})
+    print("20 same-key retries stable and offline account scopes distinct")
     items = db.scan(TableName=table)["Items"]
     assert len([i for i in items if i["sk"]["S"].startswith("OP#")]) == 1
     pointer = cloud.read(db, table, "STATE")
@@ -251,7 +270,12 @@ def verify_channel(db, table, version):
     record = alerts.parse(xml.encode(), "fixture")
 
     def sample(snapshot):
-        snapshot.update(attempt=time.time(), stale=False, history=[record])
+        snapshot.update(
+            attempt=time.time(),
+            stale=False,
+            history=[record],
+            verified=record["digest"],
+        )
         return snapshot
 
     def call(role, action="", expected=version):

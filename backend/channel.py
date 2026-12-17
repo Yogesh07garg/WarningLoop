@@ -178,7 +178,7 @@ def transact(
             if source.get("attempt") and not source.get("stale", True):
                 c.execute(
                     "INSERT INTO cap_snapshot VALUES(1,?,?)",
-                    (source["attempt"], json.dumps(source["history"])),
+                    (source["attempt"], json.dumps(alerts.activation_records(source))),
                 )
             action = main.NoticeAction.model_validate_json(raw)
             result = main.apply_notice(c, action, role, int(headers["if-match"]))

@@ -335,6 +335,7 @@ export function Source({ token }: { token: string }) {
   const [status, set] = useState("No feed checked in this view"),
     [records, update] = useState<Alert[]>([]);
   const [version, saveVersion] = useState(0);
+  const [sample, setSample] = useState<{ digest: string; until: number }>();
   const [result, report] = useState("");
   async function change(action: string, digest: string) {
     if (
@@ -359,6 +360,7 @@ export function Source({ token }: { token: string }) {
   }, []);
   async function check() {
     set("Checking SACHET…");
+    setSample(undefined);
     try {
       const r = await fetch(api + "alerts/import", {
         method: "POST",
@@ -367,6 +369,11 @@ export function Source({ token }: { token: string }) {
       if (!r.ok) throw Error();
       const { data, version } = await r.json();
       saveVersion(version);
+      if (!data.stale && data.verified)
+        setSample({
+          digest: data.verified,
+          until: (data.attempt + 300) * 1000,
+        });
       report("");
       set(
         (data.stale ? "Stale · " : "") +
@@ -385,7 +392,10 @@ export function Source({ token }: { token: string }) {
       <h2>Official source preview</h2>
       <p>Coordinator review / synthetic inbox only / no external delivery</p>
       <button onClick={check}>Check SACHET</button>
-      <p>{status}</p>
+      <p role="status">{status}</p>
+      {sample && now >= sample.until && (
+        <p>Sample stale. Check SACHET again.</p>
+      )}
       <p role="status">{result}</p>
       {records.map((a) => (
         <details key={a.identifier + a.sent}>
@@ -397,11 +407,16 @@ export function Source({ token }: { token: string }) {
             · {a.sent}
           </summary>
           <a href={a.source}>Original CAP</a>
-          {a.state === "Within validity" && a.info.some((v) => v.matched) && (
-            <button onClick={() => change("activate", a.digest)}>
-              Activate exercise copy
-            </button>
-          )}
+          {sample &&
+            sample.digest === a.digest &&
+            now < sample.until &&
+            a.state === "Within validity" &&
+            a.info.every((v) => Date.parse(v.expires) > now) &&
+            a.info.some((v) => v.matched) && (
+              <button onClick={() => change("activate", a.digest)}>
+                Activate exercise copy
+              </button>
+            )}
           {a.info.length > 0 && (
             <button onClick={() => change("cancel", a.digest)}>
               Withdraw exercise copy

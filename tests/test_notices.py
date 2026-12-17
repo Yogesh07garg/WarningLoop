@@ -31,6 +31,7 @@ def test_opt_in_lifecycle(tmp_path, monkeypatch):
         lambda: {
             "attempt": time.time(),
             "stale": False,
+            "verified": records[-1]["digest"],
             "history": alerts.lifecycle(records, now),
         },
     )
@@ -99,3 +100,49 @@ def test_code_requires_matching_namespace():
     }
     assert not alerts.targets(info, None, {("other", "001")})
     assert alerts.targets(info, None, {("fixture", "001")})
+
+
+def test_conditional_sampling_and_outage(monkeypatch):
+    import httpx
+
+    store = {"cache": {}, "history": []}
+    calls = []
+    offline = False
+
+    def respond(request):
+        calls.append(str(request.url))
+        if len(calls) == 1:
+            return httpx.Response(503)
+        if offline:
+            return httpx.Response(429, headers={"Retry-After": "600"})
+        if str(request.url) == alerts.FEED:
+            if len(calls) > 2:
+                assert request.headers["If-None-Match"] == "fixture"
+                return httpx.Response(304)
+            return httpx.Response(
+                200,
+                text=alerts.CAP + "12345678 " + alerts.CAP + "98765432",
+                headers={"ETag": "fixture"},
+            )
+        identifier = str(request.url).split("=")[-1]
+        xml = f"""<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>{identifier}</identifier><sender>fixture</sender><sent>2026-12-17T01:00:00Z</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope><info><event>Fixture only</event><severity>Severe</severity><expires>2026-12-17T08:00:00Z</expires></info></alert>"""
+        return httpx.Response(200, text=xml)
+
+    def refresh():
+        store["attempt"] = 0
+        return alerts.refresh_snapshot(store, transport=httpx.MockTransport(respond))
+
+    first = refresh()
+    assert first["responses"] == [200, 200] and len(calls) == 3
+    second = refresh()
+    assert second["responses"] == [304, 200]
+    assert [r["verified_sample"] for r in alerts.activation_records(second)] == [
+        False,
+        True,
+    ]
+    offline = True
+    failed = refresh()
+    assert len(calls) == 6 and failed["stale"] and not alerts.activation_records(failed)
+    offline = False
+    recovered = refresh()
+    assert not recovered["stale"] and recovered["verified"] == first["verified"]

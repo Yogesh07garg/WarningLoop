@@ -89,7 +89,10 @@ export async function callback() {
     headers: { Authorization: "Bearer " + token },
   });
   if (!profile.ok) throw Error("This account is not assigned to the drill");
-  const data = (await profile.json()).data;
+  const { data, storageScope } = await profile.json();
+  if (!/^[a-f0-9]{64}$/.test(storageScope))
+    throw Error("Missing private storage scope. Sign in again.");
+  sessionStorage.setItem("drillScope", storageScope);
   sessionStorage.setItem("drillRole", data.role);
   sessionStorage.setItem("drillToken", token);
   return token as string;

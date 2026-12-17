@@ -7,7 +7,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 |---|---|---|---|
 | F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | PARTIAL (source02) |
 | F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (unit12) |
-| F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PARTIAL (browser19, unit12) |
+| F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PASS (receipt26, local) |
 | F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (unit07) |
 | F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PASS (guard01, unit18, browser25, limits02) |
 | F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads02) |
@@ -50,3 +50,6 @@ All 28 mandatory rows are PARTIAL including F24, where local implementation exis
 
 ## channel25
 See [jobs23](../evidence/jobs23.md), [channel25](../evidence/channel25.md) and [current closure](CLOSURE.md). Three mandatory passes F05, F08 and local F12. All other mandatory features remain partial. No hosted validation.
+
+## receipt26
+Four mandatory passes F03, F05, F08 and F12 locally. 24 PARTIAL, 0 FAIL. See [receipt26](PROGRESS.md) for the acceptance evidence.

@@ -465,13 +465,13 @@ def preview(authorization: str = Header("")):
 def apply_preview(c, data):
     from datetime import UTC, datetime
 
-    from .alerts import targets
+    from .alerts import activation_records, targets
     from .notices import reconcile
 
     attempt = data["attempt"]
     changed = c.execute(
         """INSERT INTO cap_snapshot VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,history=excluded.history WHERE excluded.attempt>=cap_snapshot.attempt""",
-        (attempt, json.dumps([] if data["stale"] else data["history"])),
+        (attempt, json.dumps(activation_records(data))),
     ).rowcount
     if changed:
         reconcile(c, data["history"], datetime.now(UTC))

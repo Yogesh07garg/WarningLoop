@@ -106,3 +106,11 @@ Same offline Docker procedure as jobs23, tests.cloud_local passed synthetic CAP 
 
 ## channel25
 Shared provider event and privacy logic in backend/main.py, providers.py and delivery.py. Hosted adapter backend/channel.py and routes infra/service.tf and parameters.tf. [Offline evidence and limits](../evidence/channel25.md). Active erasure and scoped export, conditional provider claims, signed callbacks and status reconciliation tested locally. No hosted evidence. Prioritize an independent privacy purge strategy, actual hosted authentication and parity on stale volunteer reports. No AWS actions or new provider traffic. 3 PASS, 25 PARTIAL, 0 FAIL. F13/F30 optional unbuilt.
+
+## receipt26 / 17 Dec 2026
+
+F03 PASS locally. python -m tests.browser measured 1.970 s from authenticated household click to H-001 received in the coordinator tab, below the 5 s target. Blankets remained actionable after receipt and reported contact. Windows Edge 360/1440. tests/test_drill.py test_flow sent 20 concurrent identical authenticated acknowledgements and got one stable version and result. test_receipt_replay_after_reset replayed a prior successful operation, rejected a fresh stale write and another household target, and checked the reset coordinator state remained unacknowledged. This complements the participant phone receipt in telegram21. Hosted identity and actual AWS remain separate gates. 4 PASS, 24 PARTIAL and zero FAIL for mandatory features.
+
+F01/02/09/11/21/23 remain PARTIAL. Sampled links rotate. Conditional 304, transient 503 retry, 429 stale response, recovery and fresh-only activation tested with synthetic HTTP. No production completeness claim. Hosted IndexedDB uses a server-generated account/role partition. Old unscoped hosted work is left untouched and requires private reconciliation before switching. Cached volunteer approval withheld offline and restored after refresh in Edge. Device storage is not an authorization boundary.
+
+Ruff, mypy (15 modules), frontend lint and production build passed with directive warnings. python -m pytest -p no:cacheprovider -q tests passed 47 in 17.11 s with Starlette warning. Same jobs23 offline DynamoDB Local setup, tests.cloud_local passed 20 same-key retries, distinct storage scopes and the channel25 regression. Queue pairs 0.918/0.953 s. No hosted or physical Android result.

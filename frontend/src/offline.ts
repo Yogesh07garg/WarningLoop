@@ -1,11 +1,23 @@
-import { api } from "./identity";
+import { api, hosted } from "./identity";
 import { openDB } from "idb";
-const db = openDB("warningloop-drill", 1, {
-  upgrade(d) {
-    d.createObjectStore("queue", { autoIncrement: true });
-    d.createObjectStore("snapshots");
-  },
-});
+function openStore(name: string) {
+  return openDB(name, 1, {
+    upgrade(d) {
+      d.createObjectStore("queue", { autoIncrement: true });
+      d.createObjectStore("snapshots");
+    },
+  });
+}
+const stores = new Map<string, ReturnType<typeof openStore>>();
+function database() {
+  const scope = sessionStorage.getItem("drillScope") || "";
+  if (hosted && !/^[a-f0-9]{64}$/.test(scope))
+    throw Error("Sign in again to open private storage");
+  const name = hosted ? "warningloop-drill-" + scope : "warningloop-drill";
+  const connection = stores.get(name) ?? openStore(name);
+  stores.set(name, connection);
+  return connection;
+}
 export type Op = {
   role: string;
   action: string;
@@ -16,9 +28,9 @@ export type Op = {
   originalVersion?: number;
 };
 export const purge = async (role: string) =>
-  (await db).delete("snapshots", role);
+  (await database()).delete("snapshots", role);
 export async function snapshot(role: string) {
-  const record = await (await db).get("snapshots", role);
+  const record = await (await database()).get("snapshots", role);
   if (!record?.savedAt || Date.now() - record.savedAt > 7 * 86400000) {
     await purge(role);
     return;
@@ -26,12 +38,12 @@ export async function snapshot(role: string) {
   return record.value;
 }
 export const save = async (role: string, r: unknown) =>
-  (await db).put("snapshots", { value: r, savedAt: Date.now() }, role);
-export const queue = async (op: Op) => (await db).add("queue", op);
+  (await database()).put("snapshots", { value: r, savedAt: Date.now() }, role);
+export const queue = async (op: Op) => (await database()).add("queue", op);
 export const discard = async (key: IDBValidKey) =>
-  (await db).delete("queue", key);
+  (await database()).delete("queue", key);
 export async function pending(role: string) {
-  const tx = (await db).transaction("queue");
+  const tx = (await database()).transaction("queue");
   const entries: { key: IDBValidKey; op: Op }[] = [];
   let cur = await tx.store.openCursor();
   while (cur) {
@@ -41,7 +53,9 @@ export async function pending(role: string) {
   return entries;
 }
 export async function sync(role: string, token: string) {
+  const connection = database();
   return navigator.locks.request("warningloop-" + role, async () => {
+    if (sessionStorage.getItem("drillToken") !== token) return;
     for (const { key, op } of await pending(role)) {
       if (op.conflict) break;
       const res = await fetch(api + "drills/current/" + op.action, {
@@ -58,7 +72,7 @@ export async function sync(role: string, token: string) {
         const result = await res.json();
         // Commit the acknowledgement and its immediate successor atomically.
         // Never rebase volunteer reports or skip intervening coordinator writes.
-        const tx = (await db).transaction("queue", "readwrite");
+        const tx = (await connection).transaction("queue", "readwrite");
         await tx.store.delete(key);
         if (role === "household" && result.version === op.version + 1) {
           let next = await tx.store.openCursor(
@@ -86,7 +100,7 @@ export async function sync(role: string, token: string) {
       }
       if ([403, 409, 422].includes(res.status)) {
         const reason = (await res.json()).message || "Review required";
-        await (await db).put("queue", { ...op, conflict: reason }, key);
+        await (await connection).put("queue", { ...op, conflict: reason }, key);
         break;
       }
       throw Object.assign(Error("Sync pending · " + res.status), {
