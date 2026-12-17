@@ -222,7 +222,7 @@ function App() {
           <h1>Cold-wave outreach</h1>
           <p>
             {hosted
-              ? "Hosted practice · Delhi routing requires the verified road asset. Official preview and external delivery are unavailable."
+              ? "Hosted practice · Delhi routing requires the verified road asset. Source preview samples one CAP message. External delivery is unavailable."
               : "Choose a local practice role. Open another tab to follow the same drill."}{" "}
             All households are synthetic. No messages or volunteers will be
             sent.
@@ -1054,9 +1054,9 @@ function Dashboard({ token }: { token: string }) {
           </>
         )}
       </fieldset>
+      {s.role === "household" && <Notices token={token} version={version} />}
       {!hosted && s.role === "household" && (
         <>
-          <Notices token={token} version={version} />
           <details>
             <summary>My drill data</summary>
             <button
@@ -1114,11 +1114,9 @@ function Dashboard({ token }: { token: string }) {
       )}
       {s.role === "coordinator" && (
         <>
-          {!hosted && (
-            <div id="source">
-              <Source token={token} />
-            </div>
-          )}
+          <div id="source">
+            <Source token={token} />
+          </div>
           <button
             onClick={async () => {
               try {

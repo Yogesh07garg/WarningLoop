@@ -225,11 +225,76 @@ def run():
         assert current["approved"] == (action == "approve")
         if action == "approve":
             verify_positions(db, table, version + 1)
+            verify_channel(db, table, version + 1)
     print(
         "Signed coordinator large Delhi reset, plan, approval and closure with replay passed"
     )
     print(
         "DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope."
+    )
+
+
+def verify_channel(db, table, version):
+    from datetime import UTC, datetime, timedelta
+    from unittest.mock import patch
+
+    from backend import alerts, channel
+
+    state = cloud.read(db, table, "STATE")
+    now = datetime.now(UTC)
+    xml = f"""<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+    <identifier>test</identifier><sender>fixture</sender><sent>{(now - timedelta(minutes=1)).isoformat()}</sent>
+    <status>Actual</status><msgType>Alert</msgType><scope>Public</scope><info>
+    <event>Fixture only</event><severity>Severe</severity><expires>{(now + timedelta(hours=1)).isoformat()}</expires>
+    <area><areaDesc>Test</areaDesc><polygon>27,76 30,76 30,79 27,79 27,76</polygon></area></info></alert>"""
+    record = alerts.parse(xml.encode(), "fixture")
+
+    def sample(snapshot):
+        snapshot.update(attempt=time.time(), stale=False, history=[record])
+        return snapshot
+
+    def call(role, action="", expected=version):
+        path = (
+            "/api/v1/alerts/import" if action == "preview" else "/api/v1/notifications"
+        )
+        body = json.dumps(
+            {"action": action, "reviewed": True, "digest": record["digest"]}
+        )
+        return channel.notices(
+            db,
+            table,
+            state,
+            version,
+            role,
+            path,
+            "POST" if action else "GET",
+            {"body": body},
+            {"if-match": str(expected)},
+        )["data"]
+
+    for role, action, expected, status in (
+        ("volunteer", "", version, 403),
+        ("household", "activate", version, 403),
+        ("household", "subscribe", version - 1, 409),
+    ):
+        try:
+            call(role, action, expected)
+        except HTTPException as exc:
+            assert exc.status_code == status
+        else:
+            raise AssertionError("Unauthorized or stale notice accepted")
+    assert call("household", "subscribe")["changed"] == 1
+    with patch.object(alerts, "refresh_snapshot", sample):
+        call("coordinator", "preview")
+    assert call("coordinator", "activate")["changed"] == 1
+    assert call("coordinator", "activate")["changed"] == 0
+    assert call("household")["records"][0]["status"] == "Active"
+    call("coordinator", "cancel")
+    assert call("household")["records"][0]["status"] == "Withdrawn"
+    call("household", "withdraw")
+    assert not call("household")["records"]
+    print(
+        "CAP fixture: role and revision denial, consent, targeting, duplicate, withdrawal passed"
     )
 
 

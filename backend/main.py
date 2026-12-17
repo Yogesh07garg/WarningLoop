@@ -58,8 +58,8 @@ categories = [
 ]
 
 
-def connect():
-    c = sqlite3.connect(db, timeout=15)
+def connect(database=None):
+    c = sqlite3.connect(database or db, timeout=15)
     c.executescript("""
  CREATE TABLE IF NOT EXISTS drill(id INTEGER PRIMARY KEY, version INTEGER, body TEXT);
  CREATE TABLE IF NOT EXISTS operations(actor TEXT,key TEXT,input TEXT,result TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(actor,key));
@@ -454,22 +454,28 @@ def change(
 def preview(authorization: str = Header("")):
     if identity(authorization) != "coordinator":
         raise HTTPException(403, "Coordinator only")
-    from datetime import UTC, datetime
-
-    from .alerts import refresh, targets
-    from .notices import reconcile
+    from .alerts import refresh
 
     data = refresh()
     with closing(connect()) as c, c:
         c.execute("BEGIN IMMEDIATE")
-        attempt = data["attempt"]
-        changed = c.execute(
-            """INSERT INTO cap_snapshot VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,history=excluded.history WHERE excluded.attempt>=cap_snapshot.attempt""",
-            (attempt, json.dumps([] if data["stale"] else data["history"])),
-        ).rowcount
-        if changed:
-            reconcile(c, data["history"], datetime.now(UTC))
-        version, body = c.execute("SELECT version,body FROM drill").fetchone()
+        return apply_preview(c, data)
+
+
+def apply_preview(c, data):
+    from datetime import UTC, datetime
+
+    from .alerts import targets
+    from .notices import reconcile
+
+    attempt = data["attempt"]
+    changed = c.execute(
+        """INSERT INTO cap_snapshot VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET attempt=excluded.attempt,history=excluded.history WHERE excluded.attempt>=cap_snapshot.attempt""",
+        (attempt, json.dumps([] if data["stale"] else data["history"])),
+    ).rowcount
+    if changed:
+        reconcile(c, data["history"], datetime.now(UTC))
+    version, body = c.execute("SELECT version,body FROM drill").fetchone()
     rows = json.loads(body)["rows"]
     for record in data["history"]:
         for info in record["info"]:
@@ -505,52 +511,56 @@ class NoticeAction(BaseModel):
 def notice_action(
     a: NoticeAction, authorization: str = Header(""), if_match: int = Header()
 ):
+    role = identity(authorization)
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        return apply_notice(c, a, role, if_match)
+
+
+def apply_notice(c, a, role, if_match):
     from datetime import UTC, datetime
 
     from .notices import publish
 
-    role = identity(authorization)
     household = a.action in ("subscribe", "withdraw")
     if not a.reviewed or role != ("household" if household else "coordinator"):
         raise HTTPException(403, "Role and review required")
-    with closing(connect()) as c, c:
-        c.execute("BEGIN IMMEDIATE")
-        version, epoch = c.execute(
-            "SELECT version,revision FROM drill JOIN alert_epoch USING(id)"
-        ).fetchone()
-        if version != if_match:
-            raise HTTPException(409, "Reload the current exercise")
-        if a.action == "subscribe":
-            count = c.execute(
-                "INSERT OR IGNORE INTO subscriptions VALUES(?,0)", (epoch,)
-            ).rowcount
-        elif a.action == "withdraw":
-            c.execute("DELETE FROM notices WHERE epoch=? AND subject=0", (epoch,))
-            count = c.execute(
-                "DELETE FROM subscriptions WHERE epoch=? AND subject=0", (epoch,)
-            ).rowcount
-        elif a.action == "cancel":
-            count = c.execute(
-                "UPDATE notices SET status='Withdrawn' WHERE epoch=? AND digest=? AND status='Active'",
-                (epoch, a.digest),
-            ).rowcount
-        else:
-            row = c.execute("SELECT attempt,history FROM cap_snapshot").fetchone()
-            if not row or not 0 <= time.time() - row[0] <= 300:
-                raise HTTPException(409, "Refresh source first")
-            try:
-                count = publish(c, json.loads(row[1]), a.digest, datetime.now(UTC))
-            except ValueError as exc:
-                raise HTTPException(409, "Revision unavailable") from exc
-        result = reply(
-            {"mode": "DRILL", "action": "notifications/" + a.action, "changed": count},
-            version,
-        )
-        c.execute(
-            "INSERT INTO operations(actor,key,input,result) VALUES(?,?,?,?)",
-            (role, str(uuid.uuid4()), a.digest, json.dumps(result)),
-        )
-        return result
+    version, epoch = c.execute(
+        "SELECT version,revision FROM drill JOIN alert_epoch USING(id)"
+    ).fetchone()
+    if version != if_match:
+        raise HTTPException(409, "Reload the current exercise")
+    if a.action == "subscribe":
+        count = c.execute(
+            "INSERT OR IGNORE INTO subscriptions VALUES(?,0)", (epoch,)
+        ).rowcount
+    elif a.action == "withdraw":
+        c.execute("DELETE FROM notices WHERE epoch=? AND subject=0", (epoch,))
+        count = c.execute(
+            "DELETE FROM subscriptions WHERE epoch=? AND subject=0", (epoch,)
+        ).rowcount
+    elif a.action == "cancel":
+        count = c.execute(
+            "UPDATE notices SET status='Withdrawn' WHERE epoch=? AND digest=? AND status='Active'",
+            (epoch, a.digest),
+        ).rowcount
+    else:
+        row = c.execute("SELECT attempt,history FROM cap_snapshot").fetchone()
+        if not row or not 0 <= time.time() - row[0] <= 300:
+            raise HTTPException(409, "Refresh source first")
+        try:
+            count = publish(c, json.loads(row[1]), a.digest, datetime.now(UTC))
+        except ValueError as exc:
+            raise HTTPException(409, "Revision unavailable") from exc
+    result = reply(
+        {"mode": "DRILL", "action": "notifications/" + a.action, "changed": count},
+        version,
+    )
+    c.execute(
+        "INSERT INTO operations(actor,key,input,result) VALUES(?,?,?,?)",
+        (role, str(uuid.uuid4()), a.digest, json.dumps(result)),
+    )
+    return result
 
 
 @app.get(prefix + "/audit")

@@ -95,3 +95,11 @@ OpenAI Codex continued from 602445f. Current matrix in CLOSURE.md supersedes pri
 
 ## telegram21
 F12 local PASS per [redacted evidence](../evidence/telegram21.md). Participant sent one authorized drill. Codex inspected read-only and ran isolated tests. 3 mandatory PASS, 25 PARTIAL, zero FAIL. Next hosted parity and recovery. First commit ad75fbc 08:45:46 IST and baseline 2280c3b 14:53:49 IST on December 17 are within the documented window. Git timestamps alone cannot establish provenance.
+
+## jobs23 / delhi23 · 6dea2cb
+F07/10/11/19/23/24/28. See [timing, failures, recovery and Edge evidence](../evidence/jobs23.md). 45 pytest passed, 30.50 s with Starlette warning. Mypy, Ruff, frontend lint/build and Terraform fmt/validate passed locally. scripts/start.ps1 now uses rehearsal.db. No participant database migration. Keep 3 PASS and 25 PARTIAL. No cloud approval.
+
+## channel24
+F01/02/03/22/24/28. Shared source refresh, consent, publish and history rules in backend/alerts.py, main.py and notices.py. backend/channel.py rehydrates typed rows in memory for one request. DynamoDB persists the compressed channel snapshot and audit atomically under state revision and channel token conditions. Epoch changes on reset isolate old records. 160000-byte compressed limit, seven-day inactive TTL, one sampled CAP per refresh and one household. Large snapshots reject writes. No live hosted evidence. Need multi-record ingestion, outage testing, retention cleanup, hosted provider binding and erasure.
+
+Same offline Docker procedure as jobs23, tests.cloud_local passed synthetic CAP targeting, review, role denial, stale version, duplicate, cancellation and withdrawal. Queue pairs 2.068/2.334 s. Windows pytest -p no:cacheprovider -q tests passed 45 in 30.16 s with one Starlette warning. Mypy initially failed package resolution, then flagged unpacked validator parameters. Added package marker and explicit arguments. Retest passed 15 modules. Ruff, Terraform fmt/validate, npm lint and build passed. python -m tests.browser passed the delhi23 journeys again with a 1.555 s receipt sample. No real channel actions.

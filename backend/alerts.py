@@ -239,51 +239,58 @@ def refresh():
             if CACHE.exists()
             else {"history": [], "cache": {}}
         )
-        if time.time() - stored.get("attempt", 0) > 300:
-            stored.update(
-                attempt=time.time(), stale=True, status="Unavailable", responses=[]
-            )
-            try:
-                with httpx.Client(
-                    timeout=8,
-                    headers={"User-Agent": "WarningLoop/1.0 local student research"},
-                ) as client:
-                    feed, code = fetch(client, FEED, stored["cache"])
-                    stored["responses"].append(code)
-                    ids = list(
-                        dict.fromkeys(
-                            re.findall(
-                                re.escape(CAP) + r"(\d{8,22})(?!\d)",
-                                feed.decode("utf8"),
-                            )
-                        )
-                    )
-                    if not ids:
-                        raise ValueError("No CAP links")
-                    url = CAP + ids[0]
-                    raw, code = fetch(client, url, stored["cache"])
-                    stored["responses"].append(code)
-                    item = parse(raw, url)
-                    history = lifecycle([*stored["history"], item], datetime.now(UTC))
-                    stored.update(
-                        history=history[-25:],
-                        status="One linked CAP sampled",
-                        stale=False,
-                        checked=time.time(),
-                    )
-                    stored["cache"] = {
-                        k: v for k, v in stored["cache"].items() if k in (FEED, url)
-                    }
-            except (httpx.HTTPError, ParseError, ValueError) as e:
-                stored["status"] = "Unavailable · " + type(e).__name__
+        previous = stored.get("attempt")
+        result = refresh_snapshot(stored)
+        if stored.get("attempt") != previous:
             CACHE.parent.mkdir(exist_ok=True)
             tmp = CACHE.with_suffix(".tmp")
             tmp.write_text(json.dumps(stored))
             tmp.replace(CACHE)
-        return {
-            **{k: v for k, v in stored.items() if k not in ("cache", "history")},
-            "history": lifecycle(stored["history"], datetime.now(UTC)),
-        }
+        return result
+
+
+def refresh_snapshot(stored):
+    if time.time() - stored.get("attempt", 0) > 300:
+        stored.update(
+            attempt=time.time(), stale=True, status="Unavailable", responses=[]
+        )
+        try:
+            with httpx.Client(
+                timeout=8,
+                headers={"User-Agent": "WarningLoop/1.0 local student research"},
+            ) as client:
+                feed, code = fetch(client, FEED, stored["cache"])
+                stored["responses"].append(code)
+                ids = list(
+                    dict.fromkeys(
+                        re.findall(
+                            re.escape(CAP) + r"(\d{8,22})(?!\d)",
+                            feed.decode("utf8"),
+                        )
+                    )
+                )
+                if not ids:
+                    raise ValueError("No CAP links")
+                url = CAP + ids[0]
+                raw, code = fetch(client, url, stored["cache"])
+                stored["responses"].append(code)
+                item = parse(raw, url)
+                history = lifecycle([*stored["history"], item], datetime.now(UTC))
+                stored.update(
+                    history=history[-25:],
+                    status="One linked CAP sampled",
+                    stale=False,
+                    checked=time.time(),
+                )
+                stored["cache"] = {
+                    k: v for k, v in stored["cache"].items() if k in (FEED, url)
+                }
+        except (httpx.HTTPError, ParseError, ValueError) as e:
+            stored["status"] = "Unavailable · " + type(e).__name__
+    return {
+        **{k: v for k, v in stored.items() if k not in ("cache", "history")},
+        "history": lifecycle(stored["history"], datetime.now(UTC)),
+    }
 
 
 if __name__ == "__main__":

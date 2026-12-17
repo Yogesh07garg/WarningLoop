@@ -360,7 +360,7 @@ export function Source({ token }: { token: string }) {
   async function check() {
     set("Checking SACHET…");
     try {
-      const r = await fetch("/api/v1/alerts/import", {
+      const r = await fetch(api + "alerts/import", {
         method: "POST",
         headers: { Authorization: "Bearer " + token },
       });
@@ -440,7 +440,7 @@ export async function noticeAction(
   action: string,
   digest?: string,
 ) {
-  const response = await fetch("/api/v1/notifications", {
+  const response = await fetch(api + "notifications", {
     method: "POST",
     headers: {
       Authorization: "Bearer " + token,
@@ -487,7 +487,7 @@ export function Notices({
     async function read() {
       try {
         const r = await fetch(
-          "/api/v1/notifications" + (cursor ? "?before=" + cursor : ""),
+          api + "notifications" + (cursor ? "?before=" + cursor : ""),
           { headers: { Authorization: "Bearer " + token } },
         );
         if (!r.ok) throw Error();

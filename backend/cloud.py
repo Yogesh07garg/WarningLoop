@@ -108,7 +108,12 @@ def stage(db, table, body, version, previous=None):
     pointer = encoded(manifest)
     if len(pointer) > 100_000:
         raise HTTPException(413, "Manifest exceeds staging limit")
-    return {**key("STATE"), "version": {"N": str(version)}, "manifest": {"S": pointer}}
+    return {
+        **key("STATE"),
+        "epoch": (previous or {}).get("epoch", number(1)),
+        "version": {"N": str(version)},
+        "manifest": {"S": pointer},
+    }
 
 
 def restore(db, table, state):
@@ -146,6 +151,10 @@ def dispatch(event, db, table):
         return street_layer(role)
     state = read(db, table, "STATE")
     version = int(state["version"]["N"]) if state else 1
+    if path in ("/api/v1/notifications", "/api/v1/alerts/import"):
+        from .channel import notices
+
+        return notices(db, table, state, version, role, path, method, event, headers)
     if path.startswith("/api/v1/jobs"):
         return jobs(db, table, path, method, headers, role, subject, version)
     if path == "/api/v1/position":
@@ -229,6 +238,8 @@ def dispatch(event, db, table):
         "expires": {"N": str(int(time.time()) + 604800)},
     }
     record = stage(db, table, body, version + 1, state)
+    if action in ("reset", "delhi", "large"):
+        record["epoch"] = number(version + 1)
     put = {
         "TableName": table,
         "Item": record,

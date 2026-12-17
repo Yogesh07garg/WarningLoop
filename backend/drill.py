@@ -179,10 +179,10 @@ def plan(state):
 
 
 def valid(state):
+    if not state["route"] or state.get("paused"):
+        return False
     routes = [assigned(state, k) for k in range(len(team(state)))]
-    return (
-        bool(state["route"])
-        and not state.get("paused")
-        and sum(map(len, routes)) == len(state["route"])
-        and validate(*snapshot(state, planning=True), routes)
-    )
+    if sum(map(len, routes)) != len(state["route"]):
+        return False
+    graph, workers, rows = snapshot(state, planning=True)
+    return validate(graph, workers, rows, routes)
