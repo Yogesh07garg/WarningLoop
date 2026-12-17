@@ -2,6 +2,7 @@ import { Evidence } from "./Evidence";
 import { GPS, Roads, Source, Notices } from "./Tools";
 import {
   purge,
+  purgeViews,
   queue,
   save,
   snapshot,
@@ -1248,7 +1249,7 @@ function Dashboard({ token }: { token: string }) {
                       "X-Confirm": "erase",
                     },
                   });
-                  await purge(role);
+                  await purgeViews();
                   location.reload();
                 } catch (e) {
                   setNotice(String(e));

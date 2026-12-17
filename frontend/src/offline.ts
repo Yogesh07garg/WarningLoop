@@ -28,6 +28,9 @@ export type Op = {
   savedAt?: number;
   originalVersion?: number;
 };
+// Local profiles share the database. Erasure invalidates derived views too.
+// Preserve other roles' unconfirmed actions for explicit reconciliation.
+export const purgeViews = async () => (await database()).clear("snapshots");
 export const purge = async (role: string) =>
   (await database()).delete("snapshots", role);
 export async function snapshot(role: string) {

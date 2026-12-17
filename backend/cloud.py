@@ -303,6 +303,12 @@ def dispatch(event, db, table):
     ).hexdigest()
 
     def replay(item):
+        if role == "household" and expected < int(
+            (state or {}).get("epoch", number(1))["N"]
+        ):
+            raise HTTPException(
+                409, "Response belongs to a previous drill or erased history"
+            )
         if int(item["expires"]["N"]) <= time.time():
             raise HTTPException(409, "Operation expired")
         if item["digest"]["S"] != signature:

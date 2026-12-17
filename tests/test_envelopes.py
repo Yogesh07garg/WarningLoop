@@ -30,3 +30,30 @@ def test_cooldown_freshness(monkeypatch, age, stale):
     }
     monkeypatch.setattr(cloud, "read", lambda *args: row)
     assert cloud.source_tick(None, None) == {"source": "cooldown", "stale": stale}
+
+
+def test_erased_response_replay(monkeypatch):
+    import uuid
+
+    from fastapi import HTTPException
+
+    pointer = {"version": cloud.number(3), "epoch": cloud.number(3)}
+    monkeypatch.setattr(
+        cloud,
+        "read",
+        lambda db, table, key: (
+            pointer if key == "STATE" else {"expires": cloud.number(9999999999)}
+        ),
+    )
+    monkeypatch.setattr(cloud, "admit", lambda *args: None)
+    monkeypatch.setattr(cloud, "restore", lambda *args: {})
+    monkeypatch.setattr(cloud, "authenticate", lambda _: ("household", "fixture"))
+    request = {
+        "rawPath": "/api/v1/drills/current/ack",
+        "requestContext": {"http": {"method": "POST"}},
+        "body": "{}",
+        "headers": {"if-match": "1", "idempotency-key": str(uuid.uuid4())},
+    }
+    with pytest.raises(HTTPException) as error:
+        cloud.dispatch(request, None, None)
+    assert error.value.status_code == 409 and "erased" in error.value.detail
