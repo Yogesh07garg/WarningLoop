@@ -39,3 +39,6 @@ See [results](../evidence/local01.txt) for timestamp, commit and actual checks. 
 
 ## unit04 / browser09
 Windows Edge and Python 3.12.10. Reproduction commands and limitations in PROGRESS. F05–08 backend/drill.py and backend/main.py now support two scoped workers with independent clocks, capacity, started work and reapproval. F10/11/17/18/23/27 frontend/src/Tools.tsx, main.tsx, backend/hazard.py, tests/browser.py and test_drill.py. 10 backend tests and desktop browser journey passed. Physical GPS and provider work pending. Static layer local only. No full feature PASS declared.
+
+## unit05 / browser10
+17 Dec 2026 09:34 IST on Windows. F12/14/19/28 backend/delivery.py, providers.py, main.py and tests/test_delivery.py. Expected consent and authorization gates, duplicate enqueue suppression, ambiguous outcome preserved after actual child exit, signed status replay without acknowledgement. Actual local tests passed in [unit05](../evidence/unit05.txt). Fixture transport only. [browser10](../evidence/browser10.txt) remains desktop only. See RECOVERY for commands. No actual provider, production identity or AWS evidence.

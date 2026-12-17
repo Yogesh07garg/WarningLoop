@@ -1,0 +1,143 @@
+"""One-shot drill delivery. Explicit operator consent and a matching recipient required.
+A process crash after claim is ambiguous. Never automatically resubmit that message.
+"""
+
+import json
+import re
+import time
+from dataclasses import dataclass
+
+import httpx
+
+from .providers import bind, digest
+
+
+@dataclass(frozen=True, repr=False)
+class Destination:
+    provider: str
+    recipient: str
+    credential: str
+    consent_until: int
+    phone_id: str = ""
+    graph_version: str = ""
+    session_until: int = 0
+
+    def endpoint(self, now):
+        if (
+            self.consent_until <= now
+            or not self.credential
+            or not self.recipient.isdecimal()
+        ):
+            raise ValueError("Missing consent or configuration")
+        if self.provider == "telegram" and re.fullmatch(
+            r"[0-9]+:[A-Za-z0-9_-]+", self.credential
+        ):
+            return f"https://api.telegram.org/bot{self.credential}/sendMessage", {}
+        if (
+            self.provider == "whatsapp"
+            and self.phone_id.isdecimal()
+            and re.fullmatch(r"v[0-9]+\.0", self.graph_version)
+            and self.session_until > now
+        ):
+            return (
+                f"https://graph.facebook.com/{self.graph_version}/{self.phone_id}/messages",
+                {"Authorization": "Bearer " + self.credential},
+            )
+        raise ValueError("Channel or session unavailable")
+
+
+def enqueue(c, dest, expected, *, approved=False):
+    now = int(time.time())
+    if not approved:
+        raise ValueError("Manual drill approval required")
+    dest.endpoint(now)
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        version, body = c.execute(
+            "SELECT version,body FROM drill WHERE id=1"
+        ).fetchone()
+        if version != expected or json.loads(body)["rows"][0]["ack"]:
+            raise ValueError("Receipt no longer pending")
+        recipient = digest(dest.recipient)
+        key = digest(f"{dest.provider}/{recipient}/{version}")
+        c.execute(
+            "INSERT OR IGNORE INTO outbox(id,provider,recipient,revision,expires,state) VALUES(?,?,?,?,?,'QUEUED')",
+            (
+                key,
+                dest.provider,
+                recipient,
+                version,
+                min(now + 900, dest.consent_until),
+            ),
+        )
+        return key
+
+
+def claim(c, key, dest):
+    now = int(time.time())
+    dest.endpoint(now)
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute(
+            "SELECT revision,expires FROM outbox WHERE id=? AND provider=? AND recipient=? AND state='QUEUED'",
+            (key, dest.provider, digest(dest.recipient)),
+        ).fetchone()
+        if not row:
+            return None
+        version = c.execute("SELECT version FROM drill WHERE id=1").fetchone()[0]
+        if version != row[0] or now >= row[1]:
+            c.execute("UPDATE outbox SET state='EXPIRED' WHERE id=?", (key,))
+            return None
+        payload = bind(c, dest.provider, dest.recipient, version, consent=True)
+        c.execute("UPDATE outbox SET state='SENDING',claimed=? WHERE id=?", (now, key))
+        return payload
+
+
+def recover(c, now):
+    with c:
+        return c.execute(
+            "UPDATE outbox SET state='UNKNOWN' WHERE state='SENDING' AND claimed<=?",
+            (now - 120,),
+        ).rowcount
+
+
+def deliver_once(c, key, dest, *, authorized=False, transport=None):
+    if not authorized:
+        raise ValueError("Outbound test authorization required")
+    url, headers = dest.endpoint(time.time())
+    payload = claim(c, key, dest)
+    if not payload:
+        return "NOT_CLAIMED"
+    status = "UNKNOWN"
+    external = None
+    try:
+        with httpx.Client(
+            timeout=10, transport=transport, follow_redirects=False, trust_env=False
+        ) as client:
+            response = client.post(url, json=payload, headers=headers)
+        if 400 <= response.status_code < 500:
+            status = "REJECTED"
+        if response.is_success:
+            data = response.json()
+            if dest.provider == "telegram" and data.get("ok") is True:
+                external = data["result"]["message_id"]
+            elif dest.provider == "whatsapp":
+                external = data["messages"][0]["id"]
+            if external:
+                status = "SENT_TO_PROVIDER"
+    except (
+        httpx.HTTPError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+        AttributeError,
+    ):
+        # No logging of provider URLs, tokens, response content or identities.
+        status = "UNKNOWN"
+    with c:
+        c.execute(
+            "UPDATE outbox SET state=?,external=? WHERE id=? AND state='SENDING'",
+            (status, digest(str(external)) if external else None, key),
+        )
+    return status

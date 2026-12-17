@@ -15,6 +15,39 @@ class Receipt:
     token: str
 
 
+@dataclass(frozen=True)
+class DeliveryStatus:
+    recipient: str
+    message_id: str
+    status: str
+
+
+def reconcile(c, event):
+    row = c.execute(
+        "SELECT id,state FROM outbox WHERE provider='whatsapp' AND recipient=? AND external=?",
+        (digest(event.recipient), digest(event.message_id)),
+    ).fetchone()
+    if not row:
+        raise ValueError("Unrecognized delivery")
+    key, state = row
+    if event.status in ("delivered", "read"):
+        new = "DELIVERED"
+    elif event.status == "failed":
+        new = "FAILED"
+    elif event.status == "sent":
+        new = "SENT_TO_PROVIDER"
+    else:
+        raise ValueError("Unknown status")
+    if (
+        state == new
+        or state == "DELIVERED"
+        or (state == "FAILED" and new == "SENT_TO_PROVIDER")
+    ):
+        return "duplicate"
+    c.execute("UPDATE outbox SET state=? WHERE id=?", (new, key))
+    return new
+
+
 def message(provider, recipient, token):
     text = (
         "DRILL ONLY · Synthetic cold-wave exercise. Confirm receipt only. No dispatch."
@@ -73,6 +106,9 @@ def verify(provider, secret, signature, raw):
     if provider == "whatsapp":
         (entry,) = data["entry"]
         (change,) = entry["changes"]
+        if "statuses" in change["value"]:
+            (event,) = change["value"]["statuses"]
+            return DeliveryStatus(event["recipient_id"], event["id"], event["status"])
         (msg,) = change["value"]["messages"]
         return Receipt(provider, msg["from"], msg["interactive"]["button_reply"]["id"])
     raise ValueError("Unknown provider")

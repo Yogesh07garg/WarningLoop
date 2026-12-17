@@ -51,7 +51,8 @@ def connect():
  CREATE TABLE IF NOT EXISTS drill(id INTEGER PRIMARY KEY, version INTEGER, body TEXT);
  CREATE TABLE IF NOT EXISTS operations(actor TEXT,key TEXT,input TEXT,result TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(actor,key));
  CREATE TABLE IF NOT EXISTS bindings(token TEXT PRIMARY KEY,provider TEXT,recipient TEXT,version INTEGER,expires INTEGER,used INTEGER);
- PRAGMA user_version=2;
+ CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,provider TEXT,recipient TEXT,revision INTEGER,expires INTEGER,state TEXT,claimed INTEGER,external TEXT);
+ PRAGMA user_version=3;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
     c.commit()
@@ -330,11 +331,45 @@ def measurements(authorization: str = Header("")):
     )
 
 
+@app.get(prefix + "/webhooks/whatsapp")
+def challenge(request: Request):
+    from fastapi.responses import PlainTextResponse
+
+    secret = os.getenv("WHATSAPP_VERIFY_TOKEN")
+    q = request.query_params
+    if (
+        not secret
+        or q.get("hub.mode") != "subscribe"
+        or not secrets.compare_digest(
+            q.get("hub.verify_token", "").encode(), secret.encode()
+        )
+    ):
+        raise HTTPException(403, "Invalid challenge")
+    return PlainTextResponse(q.get("hub.challenge", ""))
+
+
+@app.get(prefix + "/delivery")
+def delivery(authorization: str = Header("")):
+    if identity(authorization) != "coordinator":
+        raise HTTPException(403, "Coordinator only")
+    with closing(connect()) as c:
+        totals = c.execute(
+            "SELECT provider,state,count(*) FROM outbox GROUP BY provider,state"
+        ).fetchall()
+    return reply(
+        [
+            {"provider": channel, "state": state, "count": count}
+            for channel, state, count in totals
+        ],
+        1,
+    )
+
+
 @app.post(prefix + "/webhooks/{provider}")
 async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
     from starlette.concurrency import run_in_threadpool
 
-    from .providers import redeem, verify
+    from .providers import DeliveryStatus, reconcile, redeem, verify
 
     secret = os.getenv(
         "TELEGRAM_WEBHOOK_SECRET" if provider == "telegram" else "WHATSAPP_APP_SECRET"
@@ -360,7 +395,11 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
         with closing(connect()) as c, c:
             c.execute("BEGIN IMMEDIATE")
             try:
-                return {"outcome": redeem(c, receipt)}
+                return {
+                    "outcome": reconcile(c, receipt)
+                    if isinstance(receipt, DeliveryStatus)
+                    else redeem(c, receipt)
+                }
             except (AttributeError, ValueError) as exc:
                 raise HTTPException(409, "Invalid or stale binding") from exc
 
