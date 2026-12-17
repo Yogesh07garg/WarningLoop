@@ -2,7 +2,7 @@
 
 [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-27 mandatory, 6 PASS, 21 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 7 PASS, 20 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
@@ -24,7 +24,7 @@
 |F17|Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution.|PARTIAL|browser25 private verified RP100 overlay | Publisher raw class key and redistribution basis or final private-only distribution review|
 |F18|Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default.|PARTIAL|Grid and Delhi winter reset | Timed scenario replay, non-winter selection and event evidence|
 |F19|Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured.|PARTIAL|unit18 failure and retry fixtures | Repeated recovery timing across device restart, outage and real redelivery|
-|F20|Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations.|PARTIAL|guard01, mumbai02 and limits02 | Independent repeated per-method cold timing and memory across all environments|
+|F20|Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations.|PASS|[cold35](../evidence/cold35.md) 360 validated static runs across two local environments, paired dynamic churn and retained timing outliers|Synthetic demand and private graph. AWS latency remains unverified.|
 |F21|Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied.|PARTIAL|Local role denial and signed fixture | Hosted Cognito expiry, isolation, revocation and key rotation|
 |F22|Consent revoke, retention/delete, no secrets/PII in logs or public bundle, encryption configuration verified.|PARTIAL|unit18 response export and deletion, retention on DB access, SSM fixture | Verify complete device and backup purge, hosted encryption, abuse limits and security controls|
 |F23|Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls.|PARTIAL|browser25 keyboard closure and desktop journeys | Screen reader, focus, loading/error/empty states, phone and hosted journeys|

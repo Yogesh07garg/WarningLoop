@@ -150,3 +150,6 @@ Three pytest scenarios at seed 91. Two API resets each with 500 clustered record
 
 ## phone41 · F09/F11/F15/F16/F23/F27 PARTIAL
 PhoneTrial uses a fresh ignored database, one help success replaced with a 503 and a redacted same-key console check. See PARTICIPANT.md. Python 3.12 full pytest -p no:cacheprovider -q tests 64 passed, one Starlette deprecation warning. Ruff passed. CI mypy passed on 17 files after alias fix. Frontend lint and build passed. python -m tests.screens replay40 verified empty volunteer and role denial, three roles at 360 and 1440, no width overflow or unnamed sampled controls. Private captures evidence/private/replay40-*.png. Desktop simulation only. Actual device, listening and human review remain unverified.
+
+## cold35 · F20 PASS
+[Run and limits](../evidence/cold35.md). 7 mandatory PASS, 20 PARTIAL. 360 validated static runs across two local environments, paired dynamic churn and retained timing outliers. Synthetic demand and private graph. AWS latency remains unverified.

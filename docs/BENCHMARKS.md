@@ -27,3 +27,6 @@ Modeled pending tasks only. Each grid row is the mean and range across seeds 17,
 Penalty 0 across 9 residual schedules. Changes among shared jobs totaled 729 volunteer switches and 697 sequence changes. Missed urgent count 0.
 
 Penalty 240 across 9 residual schedules. Changes among shared jobs totaled 472 volunteer switches and 477 sequence changes. Missed urgent count 0.
+
+## Cold comparisons, 18 December
+[360 validated runs and mixed churn](../evidence/cold35.md) supersede warm timings for method comparison. Historical tables retained.
