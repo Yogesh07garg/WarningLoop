@@ -1,5 +1,14 @@
 name: Local contracts
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      target:
+        required: true
+        type: choice
+        default: verify
+        options: [verify, frontend, backend]
 env:
   AWS_REGION: ap-south-1
   AWS_DEFAULT_REGION: ap-south-1
@@ -31,7 +40,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'frontend'
     environment: drill
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -70,3 +79,31 @@ jobs:
           aws s3 cp frontend/dist/icon.svg "s3://$SITE_BUCKET/icon.svg" --content-type image/svg+xml --only-show-errors
           aws s3 cp frontend/dist/index.html "s3://$SITE_BUCKET/index.html" --only-show-errors
           aws s3 cp frontend/dist/sw.js "s3://$SITE_BUCKET/sw.js" --only-show-errors
+
+  backend:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target == 'backend'
+    environment: drill-backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency: warningloop-backend
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.BACKEND_ROLE }}
+          aws-region: ap-south-1
+          role-duration-seconds: 900
+      - name: Promote approved digest and verify access denial
+        env:
+          APPROVED_IMAGE: ${{ vars.APPROVED_IMAGE }}
+        run: python scripts/promote.py

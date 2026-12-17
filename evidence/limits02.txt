@@ -1,0 +1,9 @@
+seed 17 cold start
+elapsed 18.455419945000358 matrix 12.426056811022136 peak KiB 225560 assigned 179 urgent missed 0
+exit 0
+seed 42 cold start
+elapsed 17.603818397000396 matrix 12.535187627008781 peak KiB 225996 assigned 176 urgent missed 0
+exit 0
+seed 91 cold start
+elapsed 18.058388873000695 matrix 12.830454594001822 peak KiB 226692 assigned 178 urgent missed 0
+exit 0

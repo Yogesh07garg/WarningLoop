@@ -75,7 +75,7 @@ resource "aws_lambda_function" "fn" {
   memory_size                    = 1024
   reserved_concurrent_executions = 2
   environment {
-    variables = { TABLE = aws_dynamodb_table.drill.name, ISSUER = local.issuer, CLIENT_ID = aws_cognito_user_pool_client.web.id, SUBJECTS = each.key == "api" ? jsonencode(var.subjects) : "{}", FUNCTION_KIND = each.key }
+    variables = { CALLBACK_CONFIG = each.key == "api" && var.enable_callback_parameters ? "ssm" : "off", TABLE = aws_dynamodb_table.drill.name, ISSUER = local.issuer, CLIENT_ID = aws_cognito_user_pool_client.web.id, SUBJECTS = each.key == "api" ? jsonencode(var.subjects) : "{}", FUNCTION_KIND = each.key }
   }
   depends_on = [aws_iam_role_policy.fn]
 }

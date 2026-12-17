@@ -1,0 +1,5 @@
+ARG BASE=warningloop:verified-base
+FROM ${BASE}
+COPY roads.osm /var/task/roads.osm
+ENV WARNINGLOOP_OSM=/var/task/roads.osm
+RUN python -c "from backend.drill import road_seed,plan,valid; s=road_seed(17); s['route']=plan(s); assert valid(s)"

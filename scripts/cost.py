@@ -32,12 +32,31 @@ def estimate(
         "S3": 0.25 * 0.025 * m + 1000 * 0.000005 + api * 0.0000004,
         "CloudFront": cdn * 0.109 + api * 0.0000012,
         "Transfer": out * 0.1093,
-        "Secrets": 2 * 0.4 * m + api * 0.000005,
+        # One encrypted read per request plus 10 writes, no free allowances.
+        "Standard SSM": 0,
+        "KMS": (api + 10) * 0.000003,
     }
 
 
 if __name__ == "__main__":
     for scenario in [
+        (
+            4,
+            20000,
+            100,
+            22,
+            1,
+            2.8,
+            100000,
+            200000,
+            100000,
+            50000,
+            2000,
+            0.1,
+            4,
+            1,
+            0.5,
+        ),
         (
             30,
             20000,

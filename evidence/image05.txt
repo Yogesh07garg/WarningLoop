@@ -1,0 +1,45 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 685B 0.0s done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for public.ecr.aws/lambda/python:3.12@sha256:e881ffb725523200aa1c74dc5a111f43b0623038db483cc700a70829fb99db11
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 112B 0.0s done
+#3 DONE 0.0s
+
+#4 [1/6] FROM public.ecr.aws/lambda/python:3.12@sha256:e881ffb725523200aa1c74dc5a111f43b0623038db483cc700a70829fb99db11
+#4 resolve public.ecr.aws/lambda/python:3.12@sha256:e881ffb725523200aa1c74dc5a111f43b0623038db483cc700a70829fb99db11 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 1.43kB 0.0s done
+#5 DONE 0.0s
+
+#6 [2/6] COPY requirements.txt .
+#6 CACHED
+
+#7 [3/6] RUN grep -Eiv '^(pytest|playwright|mypy|ruff|greenlet|psutil|mangum|pyee|iniconfig|librt|ast_serialize|pathspec|pluggy|Pygments)==' requirements.txt > runtime.txt && python -m pip install --no-cache-dir --only-binary=:all: -r runtime.txt && python -m pip check
+#7 CACHED
+
+#8 [4/6] RUN dnf install -y expat && dnf clean all
+#8 CACHED
+
+#9 [5/6] COPY backend/ backend/
+#9 DONE 0.1s
+
+#10 [6/6] RUN python -c "from backend.drill import seed,plan,valid; import rasterio,shapely; state=seed(); state['route']=plan(state); assert valid(state)"
+#10 DONE 4.2s
+
+#11 exporting to image
+#11 exporting layers 0.1s done
+#11 exporting manifest sha256:de6f77074b0ba194e6011b1d7d31e4c52cc8a35b0c06c490a48fe8b21515d444 0.0s done
+#11 exporting config sha256:d914742f305769c27590c6700891c2cec5d8647a294cc61c78516927f38c9793 0.0s done
+#11 exporting attestation manifest sha256:d09e0000c5221c4253c67f02c68ad9366595771656306c6e21e93caffc54254b 0.0s done
+#11 exporting manifest list sha256:1322d916c412597b5870f57bb50300b061cbbfe0e74f2380ed2ca88192073377 0.0s done
+#11 naming to docker.io/library/warningloop:verified-base done
+#11 unpacking to docker.io/library/warningloop:verified-base 0.1s done
+#11 DONE 0.3s
