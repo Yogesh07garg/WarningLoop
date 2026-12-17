@@ -143,6 +143,12 @@ def test_conditional_sampling_and_outage(monkeypatch):
     offline = True
     failed = refresh()
     assert len(calls) == 6 and failed["stale"] and not alerts.activation_records(failed)
+    assert refresh()["stale"] and len(calls) == 6
+    start = alerts.time.time()
+    for i in range(1, 13):
+        monkeypatch.setattr(alerts.time, "time", lambda i=i: start + 601 * i)
+        assert refresh()["stale"] and len(calls) == 6 + i
+    monkeypatch.setattr(alerts.time, "time", lambda: start + 601 * 13)
     offline = False
     recovered = refresh()
     assert not recovered["stale"] and recovered["verified"] == first["verified"]

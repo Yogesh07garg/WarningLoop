@@ -41,16 +41,26 @@ def seed(number: int = 17, count: int = 100):
     }
 
 
+POLICY = "winter-v1"
+WEIGHTS = {"Limited heating": 20, "Limited mobility": 40}
+
+
 def priority(row, clock):
+    factors = row.get("factors") or {}
+    unknown = [k for k, weight in WEIGHTS.items() if factors.get(k) not in (0, weight)]
     reasons = {
         "Base": 10,
-        **row["factors"],
+        **{k: factors[k] for k in WEIGHTS if k not in unknown},
         "Open request": 100 if row["help"] else 0,
         "Due within 30 min": 20 if row["deadline"] - clock <= 1800 else 0,
     }
     row.update(
         score=sum(reasons.values()),
-        reasons=[f"{k} +{v}" for k, v in reasons.items() if v],
+        reasons=[
+            POLICY,
+            *[f"{k} +{v}" for k, v in reasons.items() if v],
+            *[f"{k} unknown (0 points, review)" for k in unknown],
+        ],
     )
     if not row.get("consent", True):
         return False

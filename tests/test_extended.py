@@ -69,3 +69,31 @@ def test_freeze():
     assert s["paused"] and not s["route"]
     act(s, "coordinator", "release", Action(reviewed=True))
     assert not s["paused"] and not s["route"]
+
+
+def test_priority_unknowns():
+    from backend.drill import priority
+
+    row = seed()["rows"][0]
+    row.update(factors={"Limited heating": None, "Base": 9000}, deadline=3600)
+    assert priority(row, 0)
+    assert row["score"] == 10 and sum("unknown" in r for r in row["reasons"]) == 2
+    row.update(ack=True, help=["Blankets"])
+    assert priority(row, 1800) and row["score"] == 130
+
+
+def test_revision_permutations():
+    from itertools import permutations
+
+    a = fixture()
+    b = fixture("b", "Update", 2, "test,a,2026-12-17T01:00:00Z")
+    c = fixture("c", "Cancel", 3, "test,b,2026-12-17T02:00:00Z")
+    now = datetime(2026, 12, 17, 4, tzinfo=UTC)
+    for sequence in permutations([a, b, c, a]):
+        assert not any(
+            r["state"] == "Within validity" for r in lifecycle(sequence, now)
+        )
+    for sequence in permutations([b, c]):
+        assert not any(
+            r["state"] == "Within validity" for r in lifecycle(sequence, now)
+        )

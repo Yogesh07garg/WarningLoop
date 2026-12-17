@@ -276,7 +276,9 @@ def refresh():
 
 
 def refresh_snapshot(stored, *, transport=None):
-    if time.time() - stored.get("attempt", 0) > 300:
+    if time.time() - stored.get("attempt", 0) > 300 and time.time() >= stored.get(
+        "retryAt", 0
+    ):
         stored.update(
             attempt=time.time(),
             stale=True,
@@ -321,6 +323,10 @@ def refresh_snapshot(stored, *, transport=None):
                     k: v for k, v in stored["cache"].items() if k in (FEED, url)
                 }
         except (httpx.HTTPError, ParseError, ValueError) as e:
+            if isinstance(e, httpx.HTTPStatusError):
+                delay = e.response.headers.get("retry-after", "").strip()
+                if delay.isascii() and delay.isdigit() and len(delay) <= 10:
+                    stored["retryAt"] = time.time() + int(delay)
             stored["status"] = "Unavailable · " + type(e).__name__
     return {
         **{k: v for k, v in stored.items() if k not in ("cache", "history")},
