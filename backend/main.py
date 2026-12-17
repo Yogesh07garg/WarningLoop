@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 import uuid
 from contextlib import closing
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -42,13 +42,13 @@ def connect():
 @app.exception_handler(HTTPException)
 async def error(request: Request, e: HTTPException):
     return JSONResponse(
-        dict(code=e.status_code, message=e.detail, request_id=str(uuid.uuid4())),
+        {"code": e.status_code, "message": e.detail, "request_id": str(uuid.uuid4())},
         status_code=e.status_code,
     )
 
 
 def reply(data, version):
-    return dict(data=data, version=version, request_id=str(uuid.uuid4()))
+    return {"data": data, "version": version, "request_id": str(uuid.uuid4())}
 
 
 @app.get(prefix + "/health")
@@ -94,7 +94,7 @@ def inbox(authorization: str = Header("")):
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
     if role == "household":
-        s = dict(rows=s["rows"][:1], clock=s["clock"], categories=categories)
+        s = {"rows": s["rows"][:1], "clock": s["clock"], "categories": categories}
     if role == "volunteer":
         if not s["approved"]:
             s["route"] = []
@@ -165,8 +165,8 @@ def act(s, role, action, a):
 def change(
     action: str,
     a: Action,
-    idempotency_key: uuid.UUID = Header(),
-    if_match: int = Header(),
+    idempotency_key: Annotated[uuid.UUID, Header()],
+    if_match: Annotated[int, Header()],
     authorization: str = Header(""),
 ):
     role = identity(authorization)

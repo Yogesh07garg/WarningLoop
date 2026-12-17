@@ -1,5 +1,6 @@
 """Local rehearsal only. Grid travel times are synthetic seconds."""
 
+import itertools
 import random
 
 import networkx as nx
@@ -14,27 +15,27 @@ def seed(number: int = 17, count: int = 100):
             "Limited mobility": 40 if rng.random() < 0.2 else 0,
         }
         rows.append(
-            dict(
-                id=i,
-                node=rng.randrange(1, 100),
-                ack=i > 0 and rng.random() < 0.6,
-                help=[],
-                fulfilled=[],
-                contact="Pending",
-                factors=factors,
-                deadline=rng.choice([1800, 3600, 7200]),
-            )
+            {
+                "id": i,
+                "node": rng.randrange(1, 100),
+                "ack": i > 0 and rng.random() < 0.6,
+                "help": [],
+                "fulfilled": [],
+                "contact": "Pending",
+                "factors": factors,
+                "deadline": rng.choice([1800, 3600, 7200]),
+            }
         )
-    return dict(
-        rows=rows,
-        closed=False,
-        clock=0,
-        route=[],
-        approved=False,
-        available=True,
-        position=0,
-        seed=number,
-    )
+    return {
+        "rows": rows,
+        "closed": False,
+        "clock": 0,
+        "route": [],
+        "approved": False,
+        "available": True,
+        "position": 0,
+        "seed": number,
+    }
 
 
 def priority(row, clock):
@@ -87,7 +88,7 @@ def plan(state):
             and finish + nx.shortest_path_length(g, r["node"], 0, weight="seconds")
             <= 7200
         ):
-            route.append(dict(id=r["id"], path=path, finish=finish))
+            route.append({"id": r["id"], "path": path, "finish": finish})
             node, t = r["node"], finish
     return route
 
@@ -109,7 +110,7 @@ def valid(state):
         ):
             return False
         seen.add(r["id"])
-        t += 180 + sum(g[a][b]["seconds"] for a, b in zip(path, path[1:]))
+        t += 180 + sum(g[a][b]["seconds"] for a, b in itertools.pairwise(path))
         if t != leg["finish"] or t > r["deadline"]:
             return False
         node = r["node"]

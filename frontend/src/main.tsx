@@ -1,0 +1,385 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Snowflake, RadioTower, Home, Footprints, Volume2 } from "lucide-react";
+import "./style.css";
+type Row = {
+  id: number;
+  node: number;
+  ack: boolean;
+  help: string[];
+  fulfilled: string[];
+  contact: string;
+  pending: boolean;
+  score: number;
+  reasons: string[];
+  deadline: number;
+};
+type State = {
+  role: string;
+  rows: Row[];
+  categories: string[];
+  clock: number;
+  closed: boolean;
+  available: boolean;
+  approved: boolean;
+  route: { id: number; path: number[]; finish: number }[];
+  seed: number;
+};
+const api = "/api/v1/";
+const label = (id: number) => "H-" + String(id + 1).padStart(3, "0");
+const time = (seconds: number) =>
+  String(18 + Math.floor(seconds / 3600)).padStart(2, "0") +
+  ":" +
+  String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+const warning =
+  "Synthetic drill. Severe cold wave in Lucknow. Confirm receipt or request assistance. No emergency services will be sent.";
+async function request(path: string, options: RequestInit) {
+  const res = await fetch(api + path, options);
+  const body = await res.json();
+  if (!res.ok) throw Error(body.message || "Request failed");
+  return body;
+}
+function App() {
+  const [token, setToken] = useState(""),
+    [error, setError] = useState("");
+  async function enter(role: string) {
+    try {
+      setToken(
+        (
+          await request("local/" + role, {
+            method: "POST",
+            headers: { "X-Drill": "synthetic" },
+          })
+        ).data,
+      );
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  return (
+    <>
+      <header>
+        <strong className="flex items-center gap-3">
+          <RadioTower /> WarningLoop
+        </strong>
+        <b>DRILL · SYNTHETIC</b>
+        {token && (
+          <button
+            onClick={() => {
+              speechSynthesis.cancel();
+              setToken("");
+            }}
+          >
+            Exit role
+          </button>
+        )}
+      </header>
+      {!token ? (
+        <main className="entry">
+          <Snowflake size={46} />
+          <small>NORTHERN INDIA / WINTER EXERCISE</small>
+          <h1>Cold-wave outreach</h1>
+          <p>
+            Choose a local practice role. Open another tab to follow the same
+            drill. All households are synthetic. No messages or volunteers will
+            be sent.
+          </p>
+          <div className="flex gap-3 flex-wrap">
+            {["coordinator", "household", "volunteer"].map((role, i) => (
+              <button key={role} onClick={() => enter(role)}>
+                {[<RadioTower />, <Home />, <Footprints />][i]}
+                {role}
+              </button>
+            ))}
+          </div>
+          <p role="alert">{error}</p>
+        </main>
+      ) : (
+        <Dashboard token={token} />
+      )}
+    </>
+  );
+}
+function Dashboard({ token }: { token: string }) {
+  const [s, setState] = useState<State>(),
+    [version, setVersion] = useState(0),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [filter, setFilter] = useState("Outstanding"),
+    [category, setCategory] = useState("Blankets"),
+    [busy, setBusy] = useState(false);
+  const headers = { Authorization: "Bearer " + token };
+  useEffect(() => {
+    let current = true,
+      latest = 0;
+    async function poll() {
+      try {
+        const r = await request("inbox", { headers });
+        if (current && r.version >= latest) {
+          latest = r.version;
+          setState(r.data);
+          setVersion(latest);
+          setError("");
+        }
+      } catch (e) {
+        if (current)
+          setError(
+            "Offline or session expired. Display may be stale. " + String(e),
+          );
+      }
+    }
+    poll();
+    const timer = setInterval(poll, 2000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [token]);
+  async function send(
+    action: string,
+    target = 0,
+    category = "",
+    reviewed = false,
+    number = 17,
+  ) {
+    setBusy(true);
+    setNotice("");
+    try {
+      await request("drills/current/" + action, {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+          "If-Match": String(version),
+        },
+        body: JSON.stringify({ target, category, reviewed, number }),
+      });
+      const r = await request("inbox", { headers });
+      setState(r.data);
+      setVersion(r.version);
+      setNotice("Drill updated · " + action);
+    } catch (e) {
+      setNotice(String(e) + " · Check current status before retrying.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!s) return <main>{error || "Opening drill…"}</main>;
+  const rows = s.rows,
+    h = rows[0],
+    ack = rows.filter((r) => r.ack).length,
+    help = rows.filter((r) => r.help.length).length;
+  return (
+    <main>
+      <small>
+        {s.role} / {time(s.clock)} IST · DRILL CLOCK
+      </small>
+      <div className="banner">
+        <Snowflake size={40} />
+        <div>
+          <h1>Severe cold wave</h1>Lucknow, Uttar Pradesh · Synthetic scenario ·
+          Outreach by 20:00 IST
+        </div>
+      </div>
+      <p>
+        Receipt does not establish safety. Weather observations, official
+        instructions and verified shelter information are unavailable in this
+        drill.
+      </p>
+      <p role="alert">{error}</p>
+      <div role="status">{notice}</div>
+      <fieldset disabled={busy || !!error}>
+        {s.role === "household" ? (
+          <article>
+            <h2>{label(h.id)} · Warning inbox</h2>
+            <p>{warning}</p>
+            {"speechSynthesis" in window && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    speechSynthesis.cancel();
+                    speechSynthesis.speak(
+                      new SpeechSynthesisUtterance(warning),
+                    );
+                  }}
+                >
+                  <Volume2 />
+                  Listen
+                </button>
+                <button onClick={() => speechSynthesis.cancel()}>Stop</button>
+              </div>
+            )}
+            <hr />
+            {h.ack ? (
+              <strong>Receipt confirmed</strong>
+            ) : (
+              <button onClick={() => send("ack")}>Confirm receipt</button>
+            )}
+            <h2>Request assistance</h2>
+            <div className="flex flex-wrap gap-3">
+              <select
+                aria-label="Assistance type"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {s.categories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+              {!h.help.includes(category) && (
+                <button onClick={() => send("help", 0, category)}>
+                  Request help
+                </button>
+              )}
+            </div>
+            <p>Open requests · {h.help.join(", ") || "None"}</p>
+            <p>Reported fulfilled · {h.fulfilled.join(", ") || "None"}</p>
+          </article>
+        ) : (
+          <>
+            {s.role === "coordinator" ? (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {["Households", "Received", "Unconfirmed", "Need help"].map(
+                    (k, i) => (
+                      <article key={k}>
+                        {k}
+                        <h1>
+                          {[rows.length, ack, rows.length - ack, help][i]}
+                        </h1>
+                      </article>
+                    ),
+                  )}
+                </div>
+                <article>
+                  <h2>Outreach controls</h2>
+                  <p>
+                    Volunteer 01 · {s.available ? "Available" : "Unavailable"} ·
+                    Link 0–1 {s.closed ? "closed" : "open"} · Seed {s.seed}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    <button onClick={() => send("plan")}>Build proposal</button>
+                    <button onClick={() => send("closure")}>
+                      {s.closed ? "Reopen" : "Close"} link 0–1
+                    </button>
+                    <button onClick={() => send("advance")}>
+                      Advance 5 min
+                    </button>
+                    <button
+                      onClick={() => {
+                        const n = prompt(
+                          "Reset all drill progress? Enter a new seed to confirm.",
+                          "17",
+                        );
+                        if (n && /^\d{1,6}$/.test(n))
+                          send("reset", 0, "", true, +n);
+                      }}
+                    >
+                      Reset drill
+                    </button>
+                  </div>
+                </article>
+              </>
+            ) : (
+              <article>
+                <button onClick={() => send("availability")}>
+                  Mark {s.available ? "unavailable" : "available"}
+                </button>
+              </article>
+            )}
+            <article>
+              <h2>{s.approved ? "Approved exercise" : "Route review"}</h2>
+              <p>
+                Synthetic grid only · 90 seconds per link · 3 minutes per stop ·
+                No navigation or dispatch
+              </p>
+              {!s.route.length
+                ? "No current stops. Check availability and deadlines."
+                : s.route.map((l) => (
+                    <p key={l.id}>
+                      <strong>
+                        {label(l.id)} · finish {time(l.finish)}
+                      </strong>{" "}
+                      · {l.path.join(" → ")}
+                    </p>
+                  ))}
+              {s.route.length > 0 && !s.approved && (
+                <button
+                  onClick={() =>
+                    confirm(
+                      "Have you reviewed the exercise route, safety and volunteer availability?",
+                    ) && send("approve", 0, "", true)
+                  }
+                >
+                  Approve exercise
+                </button>
+              )}
+              {s.role === "volunteer" && h && (
+                <>
+                  <h2>Next · {label(h.id)}</h2>
+                  <p>{h.help.join(", ") || "Receipt follow-up"}</p>
+                  <div className="flex gap-2">
+                    {["Reached", "Unreached"].map((a) => (
+                      <button key={a} onClick={() => send(a, h.id)}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </article>
+            {s.role === "coordinator" && (
+              <article>
+                <h2>Outreach queue</h2>
+                <select
+                  aria-label="Filter households"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option>Outstanding</option>
+                  <option>All</option>
+                  <option>Help</option>
+                </select>
+                {rows
+                  .filter(
+                    (r) =>
+                      filter === "All" ||
+                      (filter === "Help" ? r.help.length : r.pending),
+                  )
+                  .sort((a, b) => b.score - a.score)
+                  .map((r) => (
+                    <section key={r.id}>
+                      <strong>
+                        {label(r.id)} · {r.ack ? "Received" : "Unconfirmed"} ·
+                        Due {time(r.deadline)}
+                      </strong>
+                      <div>Contact · {r.contact}</div>
+                      <div>
+                        Priority {r.score} · {r.reasons.join(" / ")}
+                      </div>
+                      {r.help.map((c) => (
+                        <button
+                          key={c}
+                          onClick={() =>
+                            confirm(
+                              "Was " +
+                                c +
+                                " actually reported fulfilled in this drill?",
+                            ) && send("fulfill", r.id, c, true)
+                          }
+                        >
+                          {c} · Record fulfillment
+                        </button>
+                      ))}
+                    </section>
+                  ))}
+              </article>
+            )}
+          </>
+        )}
+      </fieldset>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
