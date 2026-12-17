@@ -16,19 +16,24 @@ Student verification is participant-confirmed complete. No repeat verification r
 4. A fluent EN/HI reviewer should read and listen to both transcripts independently, repeat the place, time, numeric values and each negation, flag pronunciation changes and sign or reject the exact build. An emergency outreach coordinator experienced in cold-weather welfare visits should assess winter-v1 separately. Score the same unacknowledged case with heating missing versus limited (+20), mobility limited (+40), urgent cutoff at exactly 30 min (+20), then acknowledged with outstanding help (+100). Base 10. Unknowns contribute zero and require review. Deadlines are synthetic inputs. Record unsafe orderings, exclusions, corrections and dated sign-off. No implied participant qualification.
 5. After hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
 
-## Private Android rehearsal
+## Private Android rehearsal · one Motorola session
 
-Use scripts/start.ps1 in a clean terminal with no provider credentials. It now uses rehearsal.db. Keep warning.db untouched. With adb installed run scripts/android.ps1 in a second terminal to record private manual observations. Use either adb or Chrome forwarding. Never activate both on the same port.
+Use a trusted PC with no provider credentials. Resolve existing queued changes before using a fresh browser profile or clearing old localhost data. This run creates an isolated private database. Start in PowerShell from the project root.
 
-For the offline step, queue two distinct requests before reloading. Verify both survive a tab reopen and synchronize once in order. Interrupt the response after server commit if possible, then verify one effect on retry. Mark that case unverified if the interruption cannot be demonstrated. After reconnect, test TalkBack reading order, focus after sync errors, large text and landscape. Check Hindi and English speech against the transcript with a fluent listener. Leave unobserved checks as U.
+~~~powershell
+npm.cmd --prefix frontend run build
+.\scripts\start.ps1 -PhoneTrial
+~~~
 
 1. On a trusted PC, use only the localhost server from scripts/start.ps1. Verify the phone and PC are under your control. Enable Developer options on Android by tapping Build number seven times, enable USB debugging, connect by data cable and accept the fingerprint for this PC only.
 2. In desktop Chrome open chrome://inspect/#devices. Enable USB device discovery. Under Port forwarding add device port 8091 and target localhost:8091, enable forwarding, then open http://localhost:8091/ on the phone. [Chrome USB forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server). An alternative with installed Android platform tools is adb reverse tcp:8091 tcp:8091. Never bind to 0.0.0.0 or publish a tunnel. A plain HTTP LAN address is unsuitable for this secure-context test.
-3. Inspect the phone tab from Chrome. Confirm window.isSecureContext and navigator.serviceWorker.controller after one reload. Check install or Add to Home screen if offered. No installation claim until observed.
-4. Open household. Check the drill badge and transcript in both languages, listen, pause, resume and stop. Disconnect forwarding or unplug USB, then submit one request, reload and reopen. Confirm the pending badge and no server success. Reconnect USB, restore forwarding, re-enter the same role if needed and verify one operation. Repeat with a coordinator change while disconnected. Require a retained conflict and deliberate resolution.
-5. Approve a synthetic route from desktop. In volunteer view deny GPS, then allow it in site settings. Verify visible accuracy, observation time and stop. Revoke permission while active and background the tab. Verify no continued collection. Test offline contact reporting. Do not log coordinates.
-6. While offline queue a contact for an approved stop. On desktop revoke or replace the assignment before reconnecting. Expect conflict and no stale completion. Verify no additional contact after retry. If the build cannot revoke, record U. End forwarding and revoke USB debugging authorization.
-7. Remove forwarding, disable USB debugging and revoke the PC authorization. Clear site data only after pending work is reconciled.
+With adb installed, use .\scripts\android.ps1 in another terminal instead of configuring Chrome forwarding manually. Use only one forwarding method. To simulate offline without breaking USB, use the inspected phone tab's Network dropdown, Offline, then No throttling. Verify the offline badge. If inspection stops on closing the tab, disable forwarding instead and restore it on reconnect. For adb use adb reverse --remove tcp:8091 then adb reverse tcp:8091 tcp:8091. Keep the server running throughout.
+
+3. Open desktop Coordinator and phone Household at http://localhost:8091/. Check secure context and service worker control after one reload. Record versions and install availability. Check English and Hindi transcripts, Listen, pause, resume, stop and transcript fallback if a voice is missing. Check TalkBack focus, 200% text and landscape. Never save locations.
+4. Disconnect. Request Blankets then confirm receipt. Reload, close and reopen the tab while disconnected. Check pending work or cached shell and record any sign-in limitation. Restore forwarding and the same role. The test server replaces one committed success with 503. Expect two console messages showing injection and same-key retry, exactly one open Blankets request, receipt confirmed and no pending actions. This is fault injection, not a measured network failure.
+5. Go offline again. Queue Warm clothing. On desktop advance five minutes, then reconnect. Verify a retained conflict after reload and discard only this test conflict after checking desktop. Exit role. Have the coordinator build, review and approve a proposal.
+6. Enter Volunteer on the phone. Deny GPS, grant in site settings, check visible accuracy and age, stop, grant again and revoke while active. Background the tab. Verify collection stops. Disconnect and queue a previous contact. On desktop confirm the simulated volunteer has stopped and select Release offline volunteer 01. Reconnect and verify conflict, no stale completion and no authority to start. Review before discarding. Record P/F/U per observed step, never assume success.
+7. Stop forwarding, revoke USB authorization, disable debugging and stop the server. Retain only private redacted observations. Do not test Telegram or WhatsApp.
 
 ## Local inbound validation
 
@@ -61,7 +66,7 @@ $env:TELEGRAM_MODE="poll"
 Enter the token at the hidden prompt and verify the username against BotFather. Send the displayed /start challenge to that bot yourself. Only after explicit consent and authorization, type SEND ONE DRILL. Press Request Blankets and Confirm drill receipt separately within 15 minutes, then press the same button again. Expect recorded, recorded and duplicate. Verify open assistance and receipt separately in the coordinator view. Stop using Ctrl+C. Provider acceptance alone proves no receipt. Inspect local warning.db outbox state and bindings.used with reply_actions, never publish the database. On UNKNOWN stop and reconcile manually. No token file required.
 
 
-For Android run npm.cmd --prefix frontend run build then .\scripts\start.ps1. With platform tools run .\scripts\android.ps1 in another terminal, or use the Chrome procedure above. The script records only manual observations under ignored evidence/private. For duplicate retry disconnect immediately after submitting and verify one logical result on reconnect. Test TalkBack labels, focus sequence, 200% text and reachability. Do not mark a retry proven without observing the retry.
+For Android run npm.cmd --prefix frontend run build then .\scripts\start.ps1 -PhoneTrial. With platform tools run .\scripts\android.ps1 in another terminal, or use the Chrome procedure above. The script records only manual observations under ignored evidence/private. Use the single injected 503 described above. Test TalkBack labels, focus sequence, 200% text and reachability. Do not mark a retry proven without observing the retry.
 
 ## Current participant sequence
 
