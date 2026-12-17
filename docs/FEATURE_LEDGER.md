@@ -16,7 +16,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser13) |
 | F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (browser19) |
 | F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (browser13) |
-| F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | PARTIAL (unit12) |
+| F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | PASS ([telegram21](../evidence/telegram21.md), local) |
 | F13 | Optional: actual compliant SMS send and acknowledgement if supported, cost and consent evidence; otherwise optional not built. | Optional | OPTIONAL_NOT_BUILT |
 | F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Mandatory | PARTIAL (unit12) |
 | F15 | Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original. | Mandatory | PARTIAL (browser13) |

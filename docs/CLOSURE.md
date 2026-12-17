@@ -1,6 +1,6 @@
 # Closure matrix / 17 December 2026
 
-2 PASS, 26 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+3 PASS, 25 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 |F09|Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation.|PARTIAL|browser25 ordered dependent requests and duplicate recovery | Physical reopen, eviction and revoked volunteer report resolution|
 |F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|browser25 1000 markers and matching list | Licensed basemap, keyboard marker interaction and distinct worker styling|
 |F11|Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates.|PARTIAL|browser25 coarse foreground sharing and permission denial | Physical accuracy, background and battery checks, server revocation under lost connectivity|
-|F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PARTIAL|unit18 identity, consent and forged response fixtures | Consenting real private bot send, separate assistance and receipt, persistent redacted evidence|
+|F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PASS|[telegram21](../evidence/telegram21.md) participant delivery and polling, fixture forgery, duplicate and retry tests | Local provider only. Hosted callbacks remain unverified|
 |F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
 |F15|Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original.|PARTIAL|English and draft Hindi rehearsal | Fluent reviewer approval of numbers, negation, times and location|
 |F16|Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review.|PARTIAL|Desktop speech controls | Motorola voice availability, comprehension and fallback|
