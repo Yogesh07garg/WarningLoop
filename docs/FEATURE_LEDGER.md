@@ -3,35 +3,35 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 
 |ID|Expected result and next test|Scope|Status|
 |---|---|---|---|
-| F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | PARTIAL (roads01/source01) |
-| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (roads01/source01) |
-| F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PARTIAL (local01) |
-| F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (local01) |
-| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PARTIAL (unit04/browser09) |
-| F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (unit04/browser09) |
-| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (unit04/browser09) |
-| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (unit04/browser09) |
-| F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser05/infra01) |
-| F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (unit04/browser09) |
-| F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (unit04/browser09) |
-| F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | PARTIAL (unit02/browser06) |
+| F01 | Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded. | Mandatory | PARTIAL (source02) |
+| F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (unit07) |
+| F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PARTIAL (unit07) |
+| F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (unit07) |
+| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PARTIAL (roads02) |
+| F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads02) |
+| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (roads02) |
+| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (unit07) |
+| F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser13) |
+| F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (browser13) |
+| F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (browser13) |
+| F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | PARTIAL (unit07) |
 | F13 | Optional: actual compliant SMS send and acknowledgement if supported, cost and consent evidence; otherwise optional not built. | Optional | OPTIONAL_NOT_BUILT |
-| F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Mandatory | PARTIAL (unit02/browser06) |
-| F15 | Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original. | Mandatory | PARTIAL (unit02/browser06) |
-| F16 | Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review. | Mandatory | PARTIAL (browser05/infra01) |
-| F17 | Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution. | Mandatory | PARTIAL (unit04/browser09) |
-| F18 | Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default. | Mandatory | PARTIAL (unit04/browser09) |
-| F19 | Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured. | Mandatory | PARTIAL (browser05/infra01) |
-| F20 | Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations. | Mandatory | PARTIAL (roads01/source01) |
-| F21 | Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied. | Mandatory | PARTIAL (local01) |
-| F22 | Consent revoke, retention/delete, no secrets/PII in logs or public bundle, encryption configuration verified. | Mandatory | PARTIAL (unit02/browser06) |
-| F23 | Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls. | Mandatory | PARTIAL (unit04/browser09) |
-| F24 | Actual AWS source-to-queue-to-store-to-client workflow, retry/DLQ, cloud logs and deployed smoke; emulator not pass. | Mandatory | UNVERIFIED |
-| F25 | Approved Terraform plan/apply, second plan no unintended drift, inventory and destroy procedure; cleanup verified when authorized. | Mandatory | PARTIAL (browser05/infra01) |
-| F26 | Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy. | Mandatory | PARTIAL (browser05/infra01) |
-| F27 | Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes. | Mandatory | PARTIAL (unit04/browser09) |
-| F28 | Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects. | Mandatory | PARTIAL (unit02/browser06) |
-| F29 | Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide. | Mandatory | PARTIAL (local01) |
+| F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Mandatory | PARTIAL (unit07) |
+| F15 | Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original. | Mandatory | PARTIAL (browser13) |
+| F16 | Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review. | Mandatory | PARTIAL (browser13) |
+| F17 | Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution. | Mandatory | PARTIAL (browser13) |
+| F18 | Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default. | Mandatory | PARTIAL (browser13) |
+| F19 | Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured. | Mandatory | PARTIAL (unit07) |
+| F20 | Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations. | Mandatory | PARTIAL (roads02) |
+| F21 | Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied. | Mandatory | PARTIAL (cloud02) |
+| F22 | Consent revoke, retention/delete, no secrets/PII in logs or public bundle, encryption configuration verified. | Mandatory | PARTIAL (unit07) |
+| F23 | Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls. | Mandatory | PARTIAL (browser13) |
+| F24 | Actual AWS source-to-queue-to-store-to-client workflow, retry/DLQ, cloud logs and deployed smoke; emulator not pass. | Mandatory | PARTIAL (cloud02) |
+| F25 | Approved Terraform plan/apply, second plan no unintended drift, inventory and destroy procedure; cleanup verified when authorized. | Mandatory | PARTIAL (cloud02) |
+| F26 | Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy. | Mandatory | PARTIAL (cloud02) |
+| F27 | Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes. | Mandatory | PARTIAL (unit07) |
+| F28 | Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects. | Mandatory | PARTIAL (cloud02) |
+| F29 | Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide. | Mandatory | PARTIAL (audit02) |
 | F30 | Optional: grounded answers with provenance, abstention on unknown, no invented instructions or dispatch. | Optional | OPTIONAL_NOT_BUILT |
 
 ## local01
@@ -42,3 +42,6 @@ Windows Edge and Python 3.12.10. Reproduction commands and limitations in PROGRE
 
 ## unit05 / browser10
 17 Dec 2026 09:34 IST on Windows. F12/14/19/28 backend/delivery.py, providers.py, main.py and tests/test_delivery.py. Expected consent and authorization gates, duplicate enqueue suppression, ambiguous outcome preserved after actual child exit, signed status replay without acknowledgement. Actual local tests passed in [unit05](../evidence/unit05.txt). Fixture transport only. [browser10](../evidence/browser10.txt) remains desktop only. See RECOVERY for commands. No actual provider, production identity or AWS evidence.
+
+## audit02 · 17 December 2026
+All 28 mandatory rows are PARTIAL including F24, where local implementation exists and actual AWS remains unverified. F13 and F30 remain OPTIONAL_NOT_BUILT. No acceptance declared from an emulator. See [criterion-specific gaps and next steps](AUDIT.md), [chronological commands, source, evidence and commit references](PROGRESS.md) and [participant gates](PARTICIPANT.md). Historical ledger notes describe earlier snapshots.
