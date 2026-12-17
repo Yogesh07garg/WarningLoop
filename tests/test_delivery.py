@@ -126,3 +126,26 @@ def test_signed_status_cannot_acknowledge(tmp_path, monkeypatch):
         assert not json.loads(c.execute("SELECT body FROM drill").fetchone()[0])[
             "rows"
         ][0]["ack"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected"), [(httpx.ConnectTimeout, 3), (httpx.ReadTimeout, 1)]
+)
+def test_retry_bound(tmp_path, monkeypatch, failure, expected):
+    monkeypatch.setattr(main, "db", str(tmp_path / "retry.db"))
+    attempts = []
+
+    def fail(request):
+        attempts.append(request.method)
+        raise failure("fixture")
+
+    with closing(main.connect()) as c:
+        d = destination()
+        key = enqueue(c, d, 1, approved=True)
+        assert (
+            deliver_once(
+                c, key, d, authorized=True, transport=httpx.MockTransport(fail)
+            )
+            == "UNKNOWN"
+        )
+        assert len(attempts) == expected

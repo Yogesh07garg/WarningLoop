@@ -64,6 +64,8 @@ def parse(raw, source):
         if instant(stamp) >= sent:
             raise ValueError("Reference time")
         refs.append([sender, identifier, instant(stamp).isoformat()])
+    if a["msgType"] == "Alert" and refs:
+        raise ValueError("Initial alert cannot replace revisions")
     if a["msgType"] != "Alert" and not refs:
         raise ValueError("Missing references")
     variants = []
@@ -87,6 +89,10 @@ def parse(raw, source):
         for k in ["effective", "onset", "expires"]:
             if v[k]:
                 instant(v[k])
+        if v["expires"] and instant(v["expires"]) <= instant(
+            v["effective"] or a["sent"]
+        ):
+            raise ValueError("Invalid validity window")
         if not v["event"] or not v["severity"]:
             raise ValueError("Incomplete info")
         areas = []
@@ -148,6 +154,20 @@ def lifecycle(records, now):
         if a["status"] == "Actual" and instant(a["sent"]) <= now
         for ref in a["refs"]
     }
+    unknown = set()
+    cancelled = set()
+    for k, a in sorted(unique.items(), key=lambda pair: instant(pair[1]["sent"])):
+        parents = [tuple(ref) for ref in a["refs"]]
+        if any(
+            ref not in unique or ref in unknown or unique[ref]["status"] != a["status"]
+            for ref in parents
+        ):
+            unknown.add(k)
+        if any(
+            ref in cancelled or (ref in unique and unique[ref]["msgType"] == "Cancel")
+            for ref in parents
+        ):
+            cancelled.add(k)
     result = []
     for k, a in unique.items():
         if a["status"] != "Actual":
@@ -158,7 +178,9 @@ def lifecycle(records, now):
             state = "Superseded"
         elif a["msgType"] == "Cancel":
             state = "Cancellation"
-        elif any(tuple(ref) not in unique for ref in a["refs"]):
+        elif k in cancelled:
+            state = "Cancelled chain"
+        elif k in unknown:
             state = "Unknown reference"
         elif any(not i["expires"] for i in a["info"]):
             state = "Unknown expiry"

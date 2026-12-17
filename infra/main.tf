@@ -36,10 +36,12 @@ resource "aws_sqs_queue" "events" {
 }
 
 resource "aws_dynamodb_table" "drill" {
-  name         = "warningloop-drill"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "pk"
-  range_key    = "sk"
+  name             = "warningloop-drill"
+  stream_enabled   = true
+  stream_view_type = "NEW_IMAGE"
+  billing_mode     = "PAY_PER_REQUEST"
+  hash_key         = "pk"
+  range_key        = "sk"
   attribute {
     name = "pk"
     type = "S"
@@ -56,7 +58,7 @@ resource "aws_dynamodb_table" "drill" {
     enabled = true
   }
   on_demand_throughput {
-    max_read_request_units  = 5
-    max_write_request_units = 5
+    max_read_request_units  = 40
+    max_write_request_units = 128
   }
 }

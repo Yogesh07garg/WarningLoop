@@ -123,16 +123,34 @@ def bind(c, provider, recipient, version, consent=False):
         raise ValueError("Recorded consent required")
     token = secrets.token_urlsafe(24)
     payload = message(provider, recipient, token)
-    c.execute(
-        "INSERT INTO bindings VALUES(?,?,?,?,?,0)",
-        (
-            digest(token),
-            provider,
-            digest(str(recipient)),
-            version,
-            int(time.time()) + 900,
-        ),
-    )
+    current, epoch = c.execute(
+        "SELECT version,revision FROM drill JOIN alert_epoch USING(id)"
+    ).fetchone()
+    if version != current:
+        raise ValueError("Stale version")
+    for action in ("ack", "Blankets", "Welfare check"):
+        code = token if action == "ack" else secrets.token_urlsafe(24)
+        c.execute(
+            "INSERT INTO bindings VALUES(?,?,?,?,?,0)",
+            (
+                digest(code),
+                provider,
+                digest(str(recipient)),
+                epoch,
+                int(time.time()) + 900,
+            ),
+        )
+        c.execute("INSERT INTO reply_actions VALUES(?,?)", (digest(code), action))
+        if action != "ack":
+            title = "Request " + action
+            if provider == "telegram":
+                payload["reply_markup"]["inline_keyboard"].append(
+                    [{"text": title, "callback_data": code}]
+                )
+            else:
+                payload["interactive"]["action"]["buttons"].append(
+                    {"type": "reply", "reply": {"id": code, "title": title}}
+                )
     return payload
 
 
@@ -147,10 +165,21 @@ def redeem(c, receipt):
     if row[2]:
         return "duplicate"
     version, body = c.execute("SELECT version,body FROM drill WHERE id=1").fetchone()
-    if row[0] != version:
+    if row[0] != c.execute("SELECT revision FROM alert_epoch").fetchone()[0]:
         raise ValueError("Stale binding")
     state = json.loads(body)
-    state["rows"][0]["ack"] = True
+    if state["clock"] >= 7200:
+        raise ValueError("Drill expired")
+    binding = c.execute(
+        "SELECT action FROM reply_actions WHERE token=?", (token,)
+    ).fetchone()
+    if not binding:
+        raise ValueError("Unscoped legacy reply")
+    household = state["rows"][0]
+    if binding[0] == "ack":
+        household["ack"] = True
+    elif binding[0] not in household["help"]:
+        household["help"].append(binding[0])
     from .drill import plan
 
     state["approved"] = False

@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!backend/
+!backend/*.py
+!infra/
+!infra/Dockerfile

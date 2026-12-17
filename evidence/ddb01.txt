@@ -1,0 +1,2 @@
+{"event": "audit_recorded", "request_id": "675dfdb8-208f-41b5-8f1a-79575bcafce7"}
+DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope.

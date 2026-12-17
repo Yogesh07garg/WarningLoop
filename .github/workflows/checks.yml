@@ -1,5 +1,5 @@
 name: Local contracts
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -7,13 +7,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
       - run: python -m pip install -r requirements.txt
@@ -24,3 +24,44 @@ jobs:
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend audit --audit-level=high
+
+  publish:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: drill
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci
+      - name: Build hosted client only
+        env:
+          VITE_API_ORIGIN: ${{ vars.API_ORIGIN }}
+          VITE_CLIENT_ID: ${{ vars.CLIENT_ID }}
+          VITE_COGNITO_LOGIN: ${{ vars.COGNITO_LOGIN }}
+        run: |
+          test -n "$VITE_API_ORIGIN" && test -n "$VITE_CLIENT_ID" && test -n "$VITE_COGNITO_LOGIN" || exit 1
+          npm --prefix frontend run build
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.PUBLISH_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 900
+      - name: Upload assets before shell
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+        run: |
+          test -n "$SITE_BUCKET"
+          aws s3 sync frontend/dist/assets "s3://$SITE_BUCKET/assets" --only-show-errors
+          aws s3 cp frontend/dist/site.webmanifest "s3://$SITE_BUCKET/site.webmanifest" --content-type application/manifest+json --only-show-errors
+          aws s3 cp frontend/dist/icon.svg "s3://$SITE_BUCKET/icon.svg" --content-type image/svg+xml --only-show-errors
+          aws s3 cp frontend/dist/index.html "s3://$SITE_BUCKET/index.html" --only-show-errors
+          aws s3 cp frontend/dist/sw.js "s3://$SITE_BUCKET/sw.js" --only-show-errors

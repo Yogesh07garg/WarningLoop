@@ -1,0 +1,8 @@
+{
+  "statusCode": 401,
+  "headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  },
+  "body": "{\"message\": \"Access token required\"}"
+}

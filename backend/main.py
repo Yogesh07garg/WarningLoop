@@ -1,7 +1,9 @@
+import hashlib
 import json
 import os
 import secrets
 import sqlite3
+import time
 import uuid
 from contextlib import closing
 from pathlib import Path
@@ -10,7 +12,7 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drill import assigned, plan, priority, road_seed, seed, team, valid
@@ -23,7 +25,16 @@ app.add_middleware(
 
 @app.middleware("http")
 async def privacy(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH"):
+        length = request.headers.get("content-length", "")
+        if not length.isdecimal() or len(length) > 8 or int(length) > 65536:
+            return JSONResponse({"message": "Bounded body required"}, status_code=413)
     response = await call_next(request)
+    if not request.url.path.startswith("/docs"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+        )
+
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
@@ -33,7 +44,7 @@ async def privacy(request: Request, call_next):
 
 
 prefix = "/api/v1"
-sessions: dict[str, str] = {}
+sessions: dict[str, tuple[str, float]] = {}
 db = "warning.db"
 categories = [
     "Blankets",
@@ -52,9 +63,13 @@ def connect():
  CREATE TABLE IF NOT EXISTS operations(actor TEXT,key TEXT,input TEXT,result TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(actor,key));
  CREATE TABLE IF NOT EXISTS bindings(token TEXT PRIMARY KEY,provider TEXT,recipient TEXT,version INTEGER,expires INTEGER,used INTEGER);
  CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,provider TEXT,recipient TEXT,revision INTEGER,expires INTEGER,state TEXT,claimed INTEGER,external TEXT);
- PRAGMA user_version=3;
+ CREATE TABLE IF NOT EXISTS alert_epoch(id INTEGER PRIMARY KEY,revision INTEGER);
+ CREATE TABLE IF NOT EXISTS reply_actions(token TEXT PRIMARY KEY REFERENCES bindings(token) ON DELETE CASCADE, action TEXT);
+ PRAGMA user_version=4;
+ PRAGMA foreign_keys=ON;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
+    c.execute("INSERT OR IGNORE INTO alert_epoch SELECT id,version FROM drill")
     c.commit()
     return c
 
@@ -90,7 +105,13 @@ def local(
     ):
         raise HTTPException(403, "Local drill only")
     token = secrets.token_urlsafe()
-    sessions[token] = role
+    now = time.monotonic()
+    for key, (_, expiry) in list(sessions.items()):
+        if expiry <= now:
+            sessions.pop(key, None)
+    if len(sessions) >= 128:
+        raise HTTPException(429, "Too many drill sessions")
+    sessions[token] = (role, now + 14400)
     return reply(token, 1)
 
 
@@ -100,9 +121,16 @@ def identity(authorization):
         if authorization.startswith("Bearer ")
         else None
     )
-    if not role:
+    if not role or role[1] <= time.monotonic() or os.getenv("LOCAL_DRILL") != "1":
         raise HTTPException(401, "Re-enter the drill")
-    return role
+    return role[0]
+
+
+@app.post(prefix + "/logout")
+def logout(authorization: str = Header("")):
+    identity(authorization)
+    sessions.pop(authorization.removeprefix("Bearer "), None)
+    return reply({"closed": True}, 1)
 
 
 @app.get(prefix + "/inbox")
@@ -110,7 +138,10 @@ def inbox(authorization: str = Header("")):
     role = identity(authorization)
     with closing(connect()) as c:
         v, body = c.execute("SELECT version,body FROM drill").fetchone()
-    s = json.loads(body)
+    return scoped(json.loads(body), role, v)
+
+
+def scoped(s, role, v):
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
     if role == "household":
@@ -144,8 +175,9 @@ def inbox(authorization: str = Header("")):
 
 
 class Action(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     target: int = Field(default=0, ge=0, lt=1000)
-    category: str = ""
+    category: str = Field(default="", max_length=64)
     reviewed: bool = False
     number: int = Field(default=17, ge=0, le=999999)
 
@@ -159,6 +191,14 @@ def act(s, role, action, a):
     if a.target >= len(s["rows"]):
         raise HTTPException(404, "Unknown drill record")
     r = s["rows"][a.target]
+    if s["clock"] >= 7200 and action not in (
+        "fulfill",
+        "reset",
+        "delhi",
+        "large",
+        "availability",
+    ):
+        raise HTTPException(409, "Drill deadline passed")
     if role == "household" and a.target == 0 and action in ("ack", "help"):
         if action == "help":
             if a.category not in categories:
@@ -194,7 +234,10 @@ def act(s, role, action, a):
                     s["segment"] = path[:2]
             s["closed"] = not s["closed"]
         elif action == "advance":
-            s["clock"] += 300
+            s["clock"] = min(s["clock"] + 300, 7200)
+            if s["clock"] >= 7200:
+                s.update(approved=False, route=[], summary=None, paused=True)
+                return
         elif action == "reset" and a.reviewed:
             s.clear()
             s.update(seed(a.number))
@@ -256,11 +299,12 @@ def change(
     payload = json.dumps([action, if_match, a.model_dump()])
     with closing(connect()) as c, c:
         c.execute("BEGIN IMMEDIATE")
+        hashed = hashlib.sha256(payload.encode()).hexdigest()
         old = c.execute(
             "SELECT input,result FROM operations WHERE actor=? AND key=?", key
         ).fetchone()
         if old:
-            if old[0] != payload:
+            if old[0] not in (hashed, payload):
                 raise HTTPException(409, "Key reused")
             return json.loads(old[1])
         v, body = c.execute("SELECT version,body FROM drill").fetchone()
@@ -268,13 +312,19 @@ def change(
             raise HTTPException(409, "Drill changed. Review refreshed state.")
         s = json.loads(body)
         act(s, role, action, a)
+        if action in ("reset", "delhi", "large"):
+            c.execute("UPDATE alert_epoch SET revision=? WHERE id=1", (v + 1,))
+            c.execute("UPDATE outbox SET state='EXPIRED' WHERE state='QUEUED'")
+        c.execute("DELETE FROM operations WHERE created<datetime('now','-7 days')")
+        c.execute("DELETE FROM bindings WHERE expires<unixepoch()")
+        c.execute("DELETE FROM outbox WHERE expires<unixepoch()-604800")
         result = reply({"mode": "DRILL", "action": action}, v + 1)
         c.execute(
             "UPDATE drill SET body=?,version=version+1 WHERE id=1", (json.dumps(s),)
         )
         c.execute(
             "INSERT INTO operations(actor,key,input,result) VALUES(?,?,?,?)",
-            (*key, payload, json.dumps(result)),
+            (*key, hashed, json.dumps(result)),
         )
         return result
 

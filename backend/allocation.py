@@ -32,7 +32,12 @@ def eligible(row, w):
 
 
 def extend(travel, w, node, t, r):
-    if not w.available or not eligible(r, w):
+    if (
+        not w.available
+        or not eligible(r, w)
+        or r.get("service", 180) <= 0
+        or r["node"] not in travel.g
+    ):
         return None
     seconds = travel.seconds(node, r["node"])
     finish = max(t + seconds, r.get("opens", 0)) + r.get("service", 180)
@@ -67,11 +72,19 @@ def validate(g, workers, rows, routes):
             ):
                 return False
             p = leg["path"]
-            if not p or p[0] != node or p[-1] != r["node"] or not nx.is_path(g, p):
+            if (
+                r.get("service", 180) <= 0
+                or not p
+                or node not in g
+                or p[0] != node
+                or p[-1] != r["node"]
+                or not nx.is_path(g, p)
+            ):
                 return False
-            t = max(
-                t + sum(g[a][b]["seconds"] for a, b in pairwise(p)), r.get("opens", 0)
-            ) + r.get("service", 180)
+            duration = sum(g[a][b]["seconds"] for a, b in pairwise(p))
+            if leg.get("seconds") != duration:
+                return False
+            t = max(t + duration, r.get("opens", 0)) + r.get("service", 180)
             if t != leg["finish"] or t > r["deadline"]:
                 return False
             node = r["node"]

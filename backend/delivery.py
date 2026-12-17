@@ -58,15 +58,16 @@ def enqueue(c, dest, expected, *, approved=False):
         ).fetchone()
         if version != expected or json.loads(body)["rows"][0]["ack"]:
             raise ValueError("Receipt no longer pending")
+        expected_epoch = c.execute("SELECT revision FROM alert_epoch").fetchone()[0]
         recipient = digest(dest.recipient)
-        key = digest(f"{dest.provider}/{recipient}/{version}")
+        key = digest(f"{dest.provider}/{recipient}/{expected_epoch}")
         c.execute(
             "INSERT OR IGNORE INTO outbox(id,provider,recipient,revision,expires,state) VALUES(?,?,?,?,?,'QUEUED')",
             (
                 key,
                 dest.provider,
                 recipient,
-                version,
+                expected_epoch,
                 min(now + 900, dest.consent_until),
             ),
         )
@@ -85,7 +86,13 @@ def claim(c, key, dest):
         if not row:
             return None
         version = c.execute("SELECT version FROM drill WHERE id=1").fetchone()[0]
-        if version != row[0] or now >= row[1]:
+        if (
+            c.execute("SELECT revision FROM alert_epoch").fetchone()[0] != row[0]
+            or now >= row[1]
+            or json.loads(c.execute("SELECT body FROM drill").fetchone()[0])["rows"][0][
+                "ack"
+            ]
+        ):
             c.execute("UPDATE outbox SET state='EXPIRED' WHERE id=?", (key,))
             return None
         payload = bind(c, dest.provider, dest.recipient, version, consent=True)
@@ -114,7 +121,21 @@ def deliver_once(c, key, dest, *, authorized=False, transport=None):
         with httpx.Client(
             timeout=10, transport=transport, follow_redirects=False, trust_env=False
         ) as client:
-            response = client.post(url, json=payload, headers=headers)
+            # Only connect failures precede transmission. Never retry a read timeout.
+            for attempt in range(3):
+                dest.endpoint(time.time())
+                if not c.execute(
+                    "SELECT 1 FROM outbox JOIN alert_epoch ON outbox.revision=alert_epoch.revision WHERE outbox.id=? AND state='SENDING' AND expires>unixepoch()",
+                    (key,),
+                ).fetchone():
+                    raise ValueError("Authorization expired")
+                try:
+                    response = client.post(url, json=payload, headers=headers)
+                    break
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.25 * 2**attempt)
         if 400 <= response.status_code < 500:
             status = "REJECTED"
         if response.is_success:
