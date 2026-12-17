@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drill import assigned, plan, priority, road_seed, seed, team, valid
+from .roads import delhi
 
 app = FastAPI()
 app.add_middleware(
@@ -148,6 +149,8 @@ def inbox(authorization: str = Header("")):
 def scoped(s, role, v):
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
+    if role == "coordinator" and s.get("roads"):
+        s["edges"] = list(delhi().edges)
     if role == "household":
         s = {
             "roads": s.get("roads", False),
@@ -167,7 +170,7 @@ def scoped(s, role, v):
             position=member["position"],
             clock=max(s["clock"], member.get("elapsed", 0)),
         )
-        for field in ("backup", "completed", "elapsed", "summary", "segment"):
+        for field in ("backup", "completed", "elapsed", "summary", "segment", "window"):
             s.pop(field, None)
         if not s["approved"]:
             s["route"] = []
@@ -183,6 +186,9 @@ class Action(BaseModel):
     target: int = Field(default=0, ge=0, lt=1000)
     category: str = Field(default="", max_length=64)
     reviewed: bool = False
+    segment: list[int] | None = Field(default=None, min_length=2, max_length=2)
+    delay: int = Field(default=0, ge=0, le=6900, multiple_of=300)
+    duration: int = Field(default=300, ge=300, le=7200, multiple_of=300)
     number: int = Field(default=17, ge=0, le=999999)
 
 
@@ -231,14 +237,33 @@ def act(s, role, action, a):
                 "available": True,
                 "elapsed": s["clock"],
             }
+        elif action == "schedule":
+            if s["closed"] or s.get("window"):
+                raise HTTPException(409, "Clear existing restriction first")
+            if not s.get("roads") or not a.segment or not delhi().has_edge(*a.segment):
+                raise HTTPException(422, "Select a Delhi road edge")
+            start = s["clock"] + a.delay
+            end = start + a.duration
+            if end > 7200:
+                raise HTTPException(422, "Window exceeds drill")
+            s.update(segment=a.segment, window=[start, end], closed=start == s["clock"])
         elif action == "closure":
-            if s.get("roads") and not s["closed"] and s["route"]:
-                path = s["route"][0]["path"]
-                if len(path) > 1:
-                    s["segment"] = path[:2]
-            s["closed"] = not s["closed"]
+            if s.pop("window", None):
+                s["closed"] = False
+            else:
+                if s.get("roads") and not s["closed"] and s["route"]:
+                    path = s["route"][0]["path"]
+                    if len(path) > 1:
+                        s["segment"] = path[:2]
+                s["closed"] = not s["closed"]
         elif action == "advance":
             s["clock"] = min(s["clock"] + 300, 7200)
+            if "window" in s:
+                start, end = s["window"]
+                s["closed"] = start <= s["clock"] < end
+                if s["clock"] >= end:
+                    del s["window"]
+
             if s["clock"] >= 7200:
                 s.update(approved=False, route=[], summary=None, paused=True)
                 return
@@ -300,7 +325,17 @@ def change(
 ):
     role = identity(authorization)
     key = (role, str(idempotency_key))
-    payload = json.dumps([action, if_match, a.model_dump()])
+    payload = json.dumps(
+        [
+            action,
+            if_match,
+            a.model_dump(
+                exclude=set()
+                if action == "schedule"
+                else {"segment", "delay", "duration"}
+            ),
+        ]
+    )
     with closing(connect()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         hashed = hashlib.sha256(payload.encode()).hexdigest()

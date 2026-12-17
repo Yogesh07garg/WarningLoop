@@ -49,6 +49,9 @@ type State = {
   rows: Row[];
   categories: string[];
   clock: number;
+  edges?: number[][];
+  segment?: number[];
+  window?: number[];
   closed: boolean;
   available: boolean;
   approved: boolean;
@@ -312,11 +315,18 @@ function Dashboard({ token }: { token: string }) {
     category = "",
     reviewed = false,
     number = 17,
+    restriction?: { segment: number[]; delay: number; duration: number },
   ) {
     setBusy(true);
     setNotice("");
     try {
-      const body = JSON.stringify({ target, category, reviewed, number });
+      const body = JSON.stringify({
+        target,
+        category,
+        reviewed,
+        number,
+        ...restriction,
+      });
       const id = crypto.randomUUID();
       if (["ack", "help", "Reached", "Unreached"].includes(action)) {
         await queue({ role, action, version, body, id });
@@ -589,8 +599,76 @@ function Dashboard({ token }: { token: string }) {
                     <button className="primary" onClick={() => send("plan")}>
                       Build proposal
                     </button>
+                    {s.edges && !s.closed && !s.window && (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const data = new FormData(event.currentTarget);
+                          send("schedule", 0, "", false, 17, {
+                            segment: String(data.get("edge"))
+                              .split("/")
+                              .map(Number),
+                            delay: Number(data.get("delay")) * 60,
+                            duration: Number(data.get("duration")) * 60,
+                          });
+                        }}
+                      >
+                        <label>
+                          Road endpoints (both directions)
+                          <input
+                            required
+                            list="segments"
+                            name="edge"
+                            pattern="[0-9]+/[0-9]+"
+                            defaultValue={s.segment?.join("/")}
+                          />
+                        </label>
+                        <datalist id="segments">
+                          {s.edges.map((edge) => (
+                            <option
+                              key={edge.join("/")}
+                              value={edge.join("/")}
+                            />
+                          ))}
+                        </datalist>
+                        <label>
+                          Starts in minutes
+                          <input
+                            name="delay"
+                            type="number"
+                            required
+                            min="0"
+                            step="5"
+                            defaultValue="5"
+                          />
+                        </label>
+                        <label>
+                          Duration in minutes
+                          <input
+                            name="duration"
+                            type="number"
+                            required
+                            min="5"
+                            step="5"
+                            defaultValue="10"
+                          />
+                        </label>
+                        <button>Schedule closure</button>
+                      </form>
+                    )}
+                    {s.window && (
+                      <p role="status">
+                        {s.segment?.join(" / ")} restricted at drill minutes{" "}
+                        {s.window[0] / 60} to {s.window[1] / 60}. Routes update
+                        on clock advance.
+                      </p>
+                    )}
                     <button onClick={() => send("closure")}>
-                      {s.closed ? "Reopen" : "Close"}{" "}
+                      {s.window
+                        ? "Clear restriction on"
+                        : s.closed
+                          ? "Reopen"
+                          : "Close"}{" "}
                       {s.roads ? "road segment" : "link 0–1"}
                     </button>
                     <button onClick={() => send("advance")}>

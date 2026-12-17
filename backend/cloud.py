@@ -162,7 +162,18 @@ def dispatch(event, db, table):
     expected = int(headers["if-match"])
     op = "OP#" + subject + "#" + str(uuid.UUID(headers["idempotency-key"]))
     signature = hashlib.sha256(
-        json.dumps([action, expected, role, data.model_dump()]).encode()
+        json.dumps(
+            [
+                action,
+                expected,
+                role,
+                data.model_dump(
+                    exclude=set()
+                    if action == "schedule"
+                    else {"segment", "delay", "duration"}
+                ),
+            ]
+        ).encode()
     ).hexdigest()
 
     def replay(item):
@@ -251,7 +262,12 @@ def batch(records, db, table):
 
 def handler(event, context):
     table = os.environ["TABLE"]
-    db = boto3.client("dynamodb")
+    if any(
+        os.getenv(key, "ap-south-1") != "ap-south-1"
+        for key in ("AWS_REGION", "AWS_DEFAULT_REGION")
+    ):
+        raise RuntimeError("Mumbai required")
+    db = boto3.client("dynamodb", region_name="ap-south-1")
     if "Records" in event:
         return batch(event["Records"], db, table)
     try:

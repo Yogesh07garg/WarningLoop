@@ -170,6 +170,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Private review", exact=False).wait_for()
     assert c.locator(".leaflet-overlay-pane path").count() >= 177
     c.get_by_text("Hide static flood layer").click()
+    c.get_by_role("button", name="Schedule closure").press("Enter")
+    c.get_by_text("restricted at drill minutes", exact=False).wait_for()
+    c.get_by_role("button", name="Clear restriction", exact=False).click()
+    c.get_by_role("button", name="Schedule closure").wait_for()
+    print("Keyboard road schedule and cancellation")
     print("Local CEMS/JRC class polygons rendered and toggled off")
     c.get_by_text("Delhi / 1,000 households").click()
     c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()

@@ -19,7 +19,7 @@ def run():
     db = boto3.client(
         "dynamodb",
         endpoint_url="http://127.0.0.1:18000",
-        region_name="us-east-1",
+        region_name="ap-south-1",
         aws_access_key_id="local",
         aws_secret_access_key="local",
     )

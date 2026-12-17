@@ -1,0 +1,60 @@
+import pytest
+from fastapi import HTTPException
+
+from backend.drill import road_seed, snapshot
+from backend.main import Action, act
+from backend.roads import delhi
+
+
+def test_schedule():
+    s = road_seed(17)
+    edge = list(list(delhi().edges)[-1])
+
+    def step(action, **kw):
+        act(s, "coordinator", action, Action(**kw))
+
+    with pytest.raises(HTTPException):
+        step("schedule", segment=[0, 1])
+    step("schedule", segment=edge, delay=300)
+    assert snapshot(s)[0].has_edge(*edge)
+    step("advance")
+    assert not snapshot(s)[0].has_edge(*edge) and not s["approved"]
+    step("advance")
+    assert snapshot(s)[0].has_edge(*edge) and "window" not in s
+
+
+def test_private_identity(monkeypatch):
+    import httpx
+
+    from backend.telegram_trial import identify
+
+    monkeypatch.setenv("TELEGRAM_MODE", "poll")
+    monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
+
+    def respond(req):
+        result = {
+            "getMe": {"id": 123, "username": "Test", "is_bot": True},
+            "getWebhookInfo": {"url": ""},
+            "getUpdates": [
+                {
+                    "message": {
+                        "text": "/start abc",
+                        "chat": {"id": 1, "type": "group"},
+                        "from": {"id": 1},
+                    }
+                },
+                {
+                    "message": {
+                        "text": "/start abc",
+                        "chat": {"id": 2, "type": "private"},
+                        "from": {"id": 2},
+                    }
+                },
+            ],
+        }[req.url.path.split("/")[-1]]
+        return httpx.Response(200, json={"ok": True, "result": result})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(ValueError):
+            identify(client, "123:test", "Wrong", "abc")
+        assert identify(client, "123:test", "Test", "abc") == "2"

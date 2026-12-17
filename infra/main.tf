@@ -9,7 +9,12 @@ terraform {
 }
 
 variable "region" {
-  type = string
+  type    = string
+  default = "ap-south-1"
+  validation {
+    condition     = var.region == "ap-south-1"
+    error_message = "WarningLoop requires Mumbai."
+  }
 }
 provider "aws" {
   region = var.region

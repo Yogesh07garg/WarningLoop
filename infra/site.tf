@@ -71,6 +71,6 @@ resource "aws_iam_role_policy" "publish" {
   role  = aws_iam_role.publisher[0].id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Action = ["s3:PutObject"], Resource = "${aws_s3_bucket.site.arn}/*" },
-    { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.site.arn }
+    { Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation"], Resource = aws_s3_bucket.site.arn }
   ] })
 }

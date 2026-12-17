@@ -1,5 +1,9 @@
 name: Local contracts
 on: [push, pull_request, workflow_dispatch]
+env:
+  AWS_REGION: ap-south-1
+  AWS_DEFAULT_REGION: ap-south-1
+  AWS_STS_REGIONAL_ENDPOINTS: regional
 permissions:
   contents: read
 jobs:
@@ -53,13 +57,14 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ vars.PUBLISH_ROLE }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: ap-south-1
           role-duration-seconds: 900
       - name: Upload assets before shell
         env:
           SITE_BUCKET: ${{ vars.SITE_BUCKET }}
         run: |
           test -n "$SITE_BUCKET"
+          test "$(aws s3api get-bucket-location --bucket "$SITE_BUCKET" --query LocationConstraint --output text)" = ap-south-1
           aws s3 sync frontend/dist/assets "s3://$SITE_BUCKET/assets" --only-show-errors
           aws s3 cp frontend/dist/site.webmanifest "s3://$SITE_BUCKET/site.webmanifest" --content-type application/manifest+json --only-show-errors
           aws s3 cp frontend/dist/icon.svg "s3://$SITE_BUCKET/icon.svg" --content-type image/svg+xml --only-show-errors
