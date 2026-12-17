@@ -52,6 +52,8 @@ def priority(row, clock):
         score=sum(reasons.values()),
         reasons=[f"{k} +{v}" for k, v in reasons.items() if v],
     )
+    if not row.get("consent", True):
+        return False
     return (not row["ack"] and row["contact"] != "Reached") or bool(row["help"])
 
 
@@ -81,15 +83,41 @@ def road_seed(number, count=100):
     return s
 
 
-def snapshot(s):
+def snapshot(s, planning=False):
     g = (
-        block(delhi(), s["segment"] if s["closed"] else None)
+        block(
+            delhi(),
+            s["segment"] if s["closed"] or (planning and s.get("window")) else None,
+        )
         if s.get("roads")
         else graph(s["closed"])
     )
     pending = {r["id"]: r for r in s["rows"] if priority(r, s["clock"])}
     workers = []
-    for member in team(s):
+    for k, member in enumerate(team(s)):
+        if member.get("transit"):
+            # A virtual source has only the unfinished forward arc. No reverse shortcut.
+            a, b, spent = member["transit"]
+            if g.has_edge(a, b):
+                g = nx.DiGraph(g)
+                edge = g[a][b]
+                remaining = edge["seconds"] - spent
+                attrs = {}
+                if s.get("roads"):
+                    ratio = spent / edge["seconds"]
+                    attrs["point"] = [
+                        x + (y - x) * ratio
+                        for x, y in zip(
+                            g.nodes[a]["point"], g.nodes[b]["point"], strict=True
+                        )
+                    ]
+                g.add_node(-1 - k, **attrs)
+                g.add_edge(
+                    -1 - k,
+                    b,
+                    seconds=remaining,
+                    meters=edge.get("meters", 0) * remaining / edge["seconds"],
+                )
         started = member.get("started")
         workers.append(
             Worker(
@@ -113,7 +141,7 @@ def assigned(s, index):
 
 
 def plan(state):
-    g, workers, rows = snapshot(state)
+    g, workers, rows = snapshot(state, planning=True)
     previous = []
     for k, member in enumerate(team(state)):
         route = assigned(state, k)
@@ -124,6 +152,7 @@ def plan(state):
             or started not in rows
             or not route
             or route[0]["id"] != started
+            or member["position"] not in g
             or not nx.is_path(g, route[0]["path"])
         ):
             state.update(paused=True, summary=None)
@@ -155,5 +184,5 @@ def valid(state):
         bool(state["route"])
         and not state.get("paused")
         and sum(map(len, routes)) == len(state["route"])
-        and validate(*snapshot(state), routes)
+        and validate(*snapshot(state, planning=True), routes)
     )

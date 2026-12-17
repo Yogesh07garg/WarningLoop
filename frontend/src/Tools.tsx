@@ -114,7 +114,63 @@ export function Roads({
     </>
   );
 }
-export function GPS() {
+export function GPS({ token, version }: { token?: string; version: number }) {
+  const fix = useRef<GeolocationPosition | null>(null);
+  const sharing = useRef(false);
+  const [shared, report] = useState("");
+  function revokeShare() {
+    fix.current = null;
+    if (sharing.current && token) {
+      sharing.current = false;
+      report("Stopping share. Server expiry within 30 seconds.");
+      fetch("/api/v1/position", {
+        method: "DELETE",
+        keepalive: true,
+        headers: { Authorization: "Bearer " + token },
+      })
+        .then((r) => {
+          if (r.ok) report("Sharing stopped");
+        })
+        .catch(() => report("Offline. Last share expires within 30 seconds."));
+    }
+  }
+  async function share() {
+    const p = fix.current;
+    if (!p || !token || Date.now() - p.timestamp >= 30000) {
+      report("Wait for a fresh fix");
+      return;
+    }
+    sharing.current = true;
+    try {
+      const res = await fetch("/api/v1/position", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "If-Match": String(version),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          consent: true,
+          latitude_cell: Math.round(p.coords.latitude * 100),
+          longitude_cell: Math.round(p.coords.longitude * 100),
+          accuracy: Math.ceil(p.coords.accuracy),
+          observed: Math.floor(p.timestamp),
+        }),
+      });
+      if (!sharing.current) {
+        sharing.current = true;
+        revokeShare();
+        return;
+      }
+      report(
+        res.ok
+          ? "One approximate fix shared for up to 30 seconds."
+          : "Share rejected. Check assignment, age and accuracy.",
+      );
+    } catch {
+      report("Share unconfirmed. Any copy expires in 30 seconds.");
+    }
+  }
   const [active, set] = useState(false),
     [message, show] = useState("Off · no location shared");
   useEffect(() => {
@@ -153,6 +209,7 @@ export function GPS() {
       });
     const watch = navigator.geolocation.watchPosition(
       (p) => {
+        if (!live) return;
         observed = p.timestamp;
         if (
           Date.now() - observed > 30000 ||
@@ -162,6 +219,7 @@ export function GPS() {
           show("Stale or inaccurate fix cleared");
           return;
         }
+        fix.current = p;
         if (live)
           show(
             "Device only · accuracy ±" +
@@ -181,6 +239,7 @@ export function GPS() {
     document.addEventListener("visibilitychange", stop);
     return () => {
       live = false;
+      revokeShare();
       clearInterval(age);
       permission?.removeEventListener("change", revoke);
       navigator.geolocation.clearWatch(watch);
@@ -190,6 +249,13 @@ export function GPS() {
   return (
     <article>
       <h2>Foreground GPS check</h2>
+      {active && token && (
+        <button onClick={share}>
+          Share one approximate fix (0.01 degree grid) with coordinator for up
+          to 30 seconds
+        </button>
+      )}
+      <p role="status">{shared}</p>
       <p>{message}</p>
       {navigator.geolocation ? (
         <button

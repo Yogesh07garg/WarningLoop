@@ -140,7 +140,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     backup.context.set_geolocation({"latitude": 0, "longitude": 0, "accuracy": 50})
     backup.get_by_text("Allow local GPS check").click()
     backup.get_by_text("Device only", exact=False).wait_for()
+    backup.get_by_text("Share one approximate", exact=False).click()
+    backup.get_by_text("One approximate fix shared", exact=False).wait_for()
+    c.get_by_text("Review active approximate", exact=False).click()
+    c.get_by_text("backup approximate cell", exact=False).wait_for()
     backup.get_by_text("Stop GPS").click()
+    backup.get_by_text("Sharing stopped").wait_for()
+    print("Emulated approximate fix consent, coordinator read and stop verified")
     backup.get_by_text("fix cleared", exact=False).wait_for()
     session = backup.context.new_cdp_session(backup)
 

@@ -34,6 +34,8 @@ type State = {
   roadAsset?: boolean;
   paused?: boolean;
   started?: number;
+  restriction_reason?: string;
+  transit?: number[];
   summary?: {
     engine: string;
     reasons?: Record<number, string>;
@@ -309,6 +311,8 @@ function Dashboard({ token }: { token: string }) {
       window.removeEventListener("online", refresh);
     };
   }, [token]);
+  const [positions, showPositions] = useState<string[]>([]);
+  const [planning, setPlanning] = useState("");
   async function send(
     action: string,
     target = 0,
@@ -337,6 +341,28 @@ function Dashboard({ token }: { token: string }) {
             : "Drill response synchronized",
         );
       } else {
+        if (!hosted && action === "plan") {
+          let job = await request("jobs", {
+            method: "POST",
+            headers: {
+              ...headers,
+              "Idempotency-Key": id,
+              "If-Match": String(version),
+            },
+          });
+          setPlanning(id);
+          for (
+            let i = 0;
+            i < 240 && ["queued", "running"].includes(job.data.status);
+            i++
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            job = await request("jobs/" + id, { headers });
+          }
+          await refresh();
+          setNotice("Proposal job " + job.data.status);
+          return;
+        }
         await request("drills/current/" + action, {
           method: "POST",
           headers: {
@@ -353,6 +379,7 @@ function Dashboard({ token }: { token: string }) {
     } catch (e) {
       setNotice(String(e) + " · Check state before retrying");
     } finally {
+      setPlanning("");
       setBusy(false);
     }
   }
@@ -414,6 +441,23 @@ function Dashboard({ token }: { token: string }) {
       </p>
       <p role="alert">{error}</p>
       <div role="status">{busy ? "Saving drill action…" : notice}</div>
+      {planning && (
+        <div role="status">
+          Planning a proposal{" "}
+          <button
+            onClick={() =>
+              request("jobs/" + planning + "/cancel", {
+                method: "POST",
+                headers,
+              }).catch(() =>
+                setNotice("Cancellation failed. Check proposal status."),
+              )
+            }
+          >
+            Cancel planning
+          </button>
+        </div>
+      )}
       {items.map(({ key, op }) => (
         <article key={String(key)}>
           Pending · {op.action} · {JSON.parse(op.body).category} · revision{" "}
@@ -604,13 +648,20 @@ function Dashboard({ token }: { token: string }) {
                         onSubmit={(event) => {
                           event.preventDefault();
                           const data = new FormData(event.currentTarget);
-                          send("schedule", 0, "", false, 17, {
-                            segment: String(data.get("edge"))
-                              .split("/")
-                              .map(Number),
-                            delay: Number(data.get("delay")) * 60,
-                            duration: Number(data.get("duration")) * 60,
-                          });
+                          send(
+                            "schedule",
+                            0,
+                            String(data.get("reason")),
+                            false,
+                            17,
+                            {
+                              segment: String(data.get("edge"))
+                                .split("/")
+                                .map(Number),
+                              delay: Number(data.get("delay")) * 60,
+                              duration: Number(data.get("duration")) * 60,
+                            },
+                          );
                         }}
                       >
                         <label>
@@ -653,14 +704,23 @@ function Dashboard({ token }: { token: string }) {
                             defaultValue="10"
                           />
                         </label>
+                        <label>
+                          Closure reason
+                          <select name="reason">
+                            <option>Ice</option>
+                            <option>Flooding</option>
+                            <option>Access restricted</option>
+                          </select>
+                        </label>
                         <button>Schedule closure</button>
                       </form>
                     )}
                     {s.window && (
                       <p role="status">
-                        {s.segment?.join(" / ")} restricted at drill minutes{" "}
-                        {s.window[0] / 60} to {s.window[1] / 60}. Routes update
-                        on clock advance.
+                        {s.restriction_reason} {s.segment?.join(" / ")}{" "}
+                        restricted at drill minutes {s.window[0] / 60} to{" "}
+                        {s.window[1] / 60}. Routes update on clock advance.
+                        Proposals avoid this segment until reopening.
                       </p>
                     )}
                     <button onClick={() => send("closure")}>
@@ -710,7 +770,20 @@ function Dashboard({ token }: { token: string }) {
                         Start visit
                       </button>
                     ) : (
-                      <strong>In progress</strong>
+                      <>
+                        <strong>In progress</strong>
+                        {s.route[0]?.path.length > 1 && (
+                          <button
+                            disabled={!!error}
+                            onClick={() => send("move", h.id)}
+                          >
+                            {s.transit
+                              ? "Finish simulated edge"
+                              : "Simulate edge progress"}{" "}
+                            and request review
+                          </button>
+                        )}
+                      </>
                     )}
                     {["Reached", "Unreached"].map((a) => (
                       <button key={a} onClick={() => send(a, h.id)}>
@@ -739,8 +812,8 @@ function Dashboard({ token }: { token: string }) {
                 <button
                   onClick={() =>
                     confirm(
-                      "Release the paused drill commitment after safety review?",
-                    ) && send("release", 0, "", true)
+                      "Confirm any interrupted volunteers returned to their original edge endpoints and release after safety review?",
+                    ) && send("release", 0, "origin", true)
                   }
                 >
                   Review paused commitment
@@ -868,20 +941,118 @@ function Dashboard({ token }: { token: string }) {
         )}
       </fieldset>
       {!hosted && s.role === "household" && (
-        <Notices token={token} version={version} />
+        <>
+          <Notices token={token} version={version} />
+          <details>
+            <summary>My drill data</summary>
+            <button
+              onClick={async () => {
+                try {
+                  const r = await request("subject", { headers });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(
+                    new Blob([JSON.stringify(r.data, null, 2)], {
+                      type: "application/json",
+                    }),
+                  );
+                  a.download = "private-drill.json";
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                } catch {
+                  setNotice("Export unavailable");
+                }
+              }}
+            >
+              Download my private response history
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  if ((await pending(role)).length) {
+                    setNotice("Resolve pending changes before deletion");
+                    return;
+                  }
+                  if (
+                    !confirm(
+                      "Erase response history, channel bindings and subscription? This stops outreach until a new drill.",
+                    )
+                  )
+                    return;
+                  await request("subject", {
+                    method: "DELETE",
+                    headers: {
+                      ...headers,
+                      "If-Match": String(version),
+                      "X-Confirm": "erase",
+                    },
+                  });
+                  await purge(role);
+                  location.reload();
+                } catch (e) {
+                  setNotice(String(e));
+                }
+              }}
+            >
+              Erase my drill responses
+            </button>
+          </details>
+        </>
       )}
       {!hosted && s.role === "coordinator" && (
         <>
           <div id="source">
             <Source token={token} />
           </div>
+          <button
+            onClick={async () => {
+              try {
+                const r = await request("position", { headers });
+                const lines = Object.entries(
+                  r.data as Record<
+                    string,
+                    {
+                      latitude_cell: number;
+                      longitude_cell: number;
+                      observed: number;
+                      accuracy: number;
+                    }
+                  >,
+                ).map(
+                  ([name, f]) =>
+                    name +
+                    " approximate cell " +
+                    f.latitude_cell / 100 +
+                    ", " +
+                    f.longitude_cell / 100 +
+                    " / device accuracy " +
+                    f.accuracy +
+                    " m / observed " +
+                    new Date(f.observed).toLocaleTimeString(),
+                );
+                showPositions(lines);
+                if (!lines.length) setNotice("No active location shares");
+                setTimeout(() => showPositions([]), 3000);
+              } catch {
+                setNotice("Position review unavailable");
+              }
+            }}
+          >
+            Review active approximate positions for 3 seconds
+          </button>
+          {positions.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           <div id="results">
             <Evidence token={token} />
           </div>
         </>
       )}
       {(s.role === "volunteer" || s.role === "backup") && (
-        <GPS key={h?.id ?? "inactive"} />
+        <GPS
+          key={h?.id ?? "inactive"}
+          token={!hosted && s.approved && s.route.length ? token : undefined}
+          version={version}
+        />
       )}
     </main>
   );

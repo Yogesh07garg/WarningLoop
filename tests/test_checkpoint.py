@@ -3,9 +3,10 @@ from fastapi import HTTPException
 
 from backend.drill import road_seed, snapshot
 from backend.main import Action, act
-from backend.roads import delhi
+from backend.roads import SOURCE, delhi
 
 
+@pytest.mark.skipif(not SOURCE.exists(), reason="Private Delhi snapshot unavailable")
 def test_schedule():
     s = road_seed(17)
     edge = list(list(delhi().edges)[-1])
@@ -66,7 +67,7 @@ def test_indexed_directed_matrix():
     from backend.drill import graph
     from backend.roads import Travel
 
-    for g in (graph(True), delhi()):
+    for g in [graph(True)] + ([delhi()] if SOURCE.exists() else []):
         t = Travel(g)
         for u in list(g)[:: max(1, len(g) // 6)]:
             expected = nx.single_source_dijkstra_path_length(g, u, weight="seconds")

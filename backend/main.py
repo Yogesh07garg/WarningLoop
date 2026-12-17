@@ -7,15 +7,16 @@ import time
 import uuid
 from contextlib import closing
 from pathlib import Path
+from threading import Lock, Timer
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .drill import assigned, plan, priority, road_seed, seed, team, valid
+from .drill import assigned, plan, priority, road_seed, seed, snapshot, team, valid
 from .roads import delhi
 
 app = FastAPI()
@@ -70,11 +71,21 @@ def connect():
  CREATE TABLE IF NOT EXISTS subscriptions(epoch INTEGER,subject INTEGER,PRIMARY KEY(epoch,subject));
  CREATE TABLE IF NOT EXISTS notices(seq INTEGER PRIMARY KEY AUTOINCREMENT,epoch INTEGER,subject INTEGER,digest TEXT,reference TEXT,detail TEXT,expires REAL,status TEXT,UNIQUE(epoch,subject,digest));
  CREATE TABLE IF NOT EXISTS cap_snapshot(id INTEGER PRIMARY KEY,attempt REAL,history TEXT);
- PRAGMA user_version=6;
+ CREATE TABLE IF NOT EXISTS planning(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,status TEXT NOT NULL,attempt INTEGER NOT NULL,updated INTEGER NOT NULL);
+ PRAGMA user_version=7;
  PRAGMA foreign_keys=ON;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
     c.execute("INSERT OR IGNORE INTO alert_epoch SELECT id,version FROM drill")
+    c.execute("DELETE FROM notices WHERE expires<unixepoch()-604800")
+    c.execute("DELETE FROM bindings WHERE expires<unixepoch()")
+    c.execute(
+        "DELETE FROM reply_actions WHERE token NOT IN (SELECT token FROM bindings)"
+    )
+    c.execute(
+        "DELETE FROM outbox WHERE expires<unixepoch()-604800 AND state!='SENDING'"
+    )
+    c.execute("DELETE FROM pending_status WHERE expires<=unixepoch()")
     c.commit()
     return c
 
@@ -133,7 +144,7 @@ def identity(authorization):
 
 @app.post(prefix + "/logout")
 def logout(authorization: str = Header("")):
-    identity(authorization)
+    clear_fix(identity(authorization))
     sessions.pop(authorization.removeprefix("Bearer "), None)
     return reply({"closed": True}, 1)
 
@@ -167,6 +178,7 @@ def scoped(s, role, v):
         s.update(
             available=member["available"],
             started=member.get("started"),
+            transit=member.get("transit"),
             position=member["position"],
             clock=max(s["clock"], member.get("elapsed", 0)),
         )
@@ -209,6 +221,8 @@ def act(s, role, action, a):
     if a.target >= len(s["rows"]):
         raise HTTPException(404, "Unknown drill record")
     r = s["rows"][a.target]
+    if role == "household" and not r.get("consent", True):
+        raise HTTPException(403, "Responses erased. Wait for a new drill.")
     if s["clock"] >= 7200 and action not in (
         "fulfill",
         "reset",
@@ -237,8 +251,12 @@ def act(s, role, action, a):
             return
         if action == "release" and a.reviewed and s.get("paused"):
             for person in team(s):
+                if person.get("transit"):
+                    if a.category != "origin":
+                        raise HTTPException(409, "Confirm return to original endpoint")
+                    person["position"] = person.pop("transit")[0]
                 person["started"] = None
-            s["paused"] = False
+            # Keep pause set until plan() validates the replacement.
         elif action == "backup" and "backup" not in s:
             s["backup"] = {
                 "position": s.get("home", 0),
@@ -254,6 +272,9 @@ def act(s, role, action, a):
             end = start + a.duration
             if end > 7200:
                 raise HTTPException(422, "Window exceeds drill")
+            if a.category not in ("", "Ice", "Flooding", "Access restricted"):
+                raise HTTPException(422, "Unknown closure reason")
+            s["restriction_reason"] = a.category or "Access restricted"
             s.update(segment=a.segment, window=[start, end], closed=start == s["clock"])
         elif action == "closure":
             if s.pop("window", None):
@@ -262,7 +283,11 @@ def act(s, role, action, a):
                 if s.get("roads") and not s["closed"] and s["route"]:
                     path = s["route"][0]["path"]
                     if len(path) > 1:
-                        s["segment"] = path[:2]
+                        s["segment"] = (
+                            s["transit"][:2]
+                            if path[0] == -1 and s.get("transit")
+                            else path[:2]
+                        )
                 s["closed"] = not s["closed"]
         elif action == "advance":
             s["clock"] = min(s["clock"] + 300, 7200)
@@ -292,7 +317,7 @@ def act(s, role, action, a):
         member["available"] = not member["available"]
     elif (
         role in ("volunteer", "backup")
-        and action in ("Reached", "Unreached", "start")
+        and action in ("Reached", "Unreached", "start", "move")
         and s["approved"]
         and mine
         and mine[0]["id"] == a.target
@@ -301,6 +326,28 @@ def act(s, role, action, a):
             member["started"] = a.target
             return
         leg = mine[0]
+        if action == "move":
+            if member.get("started") != a.target or len(leg["path"]) < 2:
+                raise HTTPException(409, "Start a moving leg first")
+            g, _, _ = snapshot(s, planning=True)
+            u, v = leg["path"][:2]
+            if not g.has_edge(u, v):
+                raise HTTPException(409, "Review blocked leg")
+            duration = g[u][v]["seconds"]
+            step = duration if member.get("transit") else max(1, duration // 2)
+            member["elapsed"] = max(s["clock"], member.get("elapsed", 0)) + step
+            if step == duration:
+                member.pop("transit", None)
+                member["position"] = v
+                leg["path"] = leg["path"][1:]
+            else:
+                member["transit"] = [u, v, step]
+                member["position"] = -1 - worker
+                leg["path"][0] = member["position"]
+            s["approved"] = False
+            s["route"] = plan(s)
+            return
+        member.pop("transit", None)
         s["route"].remove(leg)
         member.update(
             started=None,
@@ -515,11 +562,26 @@ def measurements(authorization: str = Header("")):
     )
 
 
+def callback_secret(name, local_name):
+    from .parameters import Unavailable, parameters
+
+    if os.getenv("CALLBACK_CONFIG", "local") == "local" and not os.getenv(
+        "AWS_LAMBDA_FUNCTION_NAME"
+    ):
+        return os.getenv(local_name)
+    if os.getenv("CALLBACK_CONFIG") != "ssm":
+        raise HTTPException(503, "Channel disabled")
+    try:
+        return parameters.get(name)
+    except Unavailable:
+        raise HTTPException(503, "Channel unavailable") from None
+
+
 @app.get(prefix + "/webhooks/whatsapp")
 def challenge(request: Request):
     from fastapi.responses import PlainTextResponse
 
-    secret = os.getenv("WHATSAPP_VERIFY_TOKEN")
+    secret = callback_secret("meta-verify", "WHATSAPP_VERIFY_TOKEN")
     q = request.query_params
     if (
         not secret
@@ -557,8 +619,9 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
 
     if provider == "telegram" and os.getenv("TELEGRAM_MODE", "webhook") != "webhook":
         raise HTTPException(503, "Webhook disabled")
-    secret = os.getenv(
-        "TELEGRAM_WEBHOOK_SECRET" if provider == "telegram" else "WHATSAPP_APP_SECRET"
+    secret = callback_secret(
+        "telegram-webhook" if provider == "telegram" else "meta-app",
+        "TELEGRAM_WEBHOOK_SECRET" if provider == "telegram" else "WHATSAPP_APP_SECRET",
     )
     if not secret:
         raise HTTPException(503, "Channel unavailable")
@@ -618,6 +681,270 @@ def river(request: Request, authorization: str = Header("")):
         return reply(overlay(), 1)
     except (OSError, ValueError) as exc:
         raise HTTPException(503, "Verified local raster unavailable") from exc
+
+
+# Foreground sharing is deliberately ephemeral, single-process and local only.
+fixes: dict[str, dict] = {}
+fix_lock = Lock()
+
+
+class CoarseFix(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    latitude_cell: int = Field(ge=-9000, le=9000)
+    longitude_cell: int = Field(ge=-18000, le=18000)
+    accuracy: int = Field(ge=0, le=500)
+    observed: int
+    consent: Literal[True]
+
+
+def clear_fix(role, stamp=None):
+    with fix_lock:
+        if stamp is None or fixes.get(role, {}).get("observed") == stamp:
+            fixes.pop(role, None)
+
+
+@app.post(prefix + "/position")
+def share_position(
+    fix: CoarseFix, authorization: str = Header(""), if_match: int = Header()
+):
+    role = identity(authorization)
+    if role not in ("volunteer", "backup"):
+        raise HTTPException(403, "Volunteer only")
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        v, body = c.execute("SELECT version,body FROM drill").fetchone()
+        state = json.loads(body)
+        if (
+            v != if_match
+            or not state["approved"]
+            or not assigned(state, int(role == "backup"))
+        ):
+            raise HTTPException(409, "Assignment changed")
+        age = time.time() - fix.observed / 1000
+        if not -1 <= age < 30:
+            raise HTTPException(422, "Stale observation")
+        with fix_lock:
+            if fixes.get(role, {}).get("observed", 0) >= fix.observed:
+                raise HTTPException(409, "Old observation")
+            fixes[role] = {**fix.model_dump(), "revision": v}
+        timer = Timer(30 - age, clear_fix, args=(role, fix.observed))
+        timer.daemon = True
+        timer.start()
+    return reply({"shared": True}, v)
+
+
+@app.delete(prefix + "/position")
+def stop_position(authorization: str = Header("")):
+    role = identity(authorization)
+    if role not in ("volunteer", "backup"):
+        raise HTTPException(403, "Volunteer only")
+    clear_fix(role)
+    return {"stopped": True}
+
+
+@app.get(prefix + "/position")
+def positions(authorization: str = Header("")):
+    coordinator(authorization)
+    with closing(connect()) as c:
+        v = c.execute("SELECT version FROM drill").fetchone()[0]
+    with fix_lock:
+        return reply(
+            {
+                k: f
+                for k, f in fixes.items()
+                if f["revision"] == v and time.time() * 1000 - f["observed"] < 30000
+            },
+            v,
+        )
+
+
+@app.get(prefix + "/subject")
+def export_subject(authorization: str = Header("")):
+    if identity(authorization) != "household":
+        raise HTTPException(403, "Household only")
+    with closing(connect()) as c, c:
+        c.execute("BEGIN")
+        v, body = c.execute("SELECT version,body FROM drill").fetchone()
+        row = json.loads(body)["rows"][0]
+        return reply(
+            {
+                "responses": {
+                    k: row[k] for k in ("ack", "help", "fulfilled", "contact")
+                },
+                "subscribed": bool(
+                    c.execute("SELECT 1 FROM subscriptions WHERE subject=0").fetchone()
+                ),
+                "notifications": c.execute(
+                    "SELECT reference,detail,status FROM notices WHERE subject=0"
+                ).fetchall(),
+                "delivery": c.execute("SELECT provider,state FROM outbox").fetchall(),
+            },
+            v,
+        )
+
+
+@app.delete(prefix + "/subject")
+def erase_subject(
+    authorization: str = Header(""), if_match: int = Header(), x_confirm: str = Header()
+):
+    if identity(authorization) != "household" or x_confirm != "erase":
+        raise HTTPException(403, "Household confirmation required")
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        v, body = c.execute("SELECT version,body FROM drill").fetchone()
+        state = json.loads(body)
+        row = state["rows"][0]
+        if (
+            v != if_match
+            or row["help"]
+            or any(m.get("started") == 0 for m in team(state))
+            or c.execute("SELECT 1 FROM outbox WHERE state='SENDING'").fetchone()
+        ):
+            raise HTTPException(
+                409, "Refresh and resolve active requests, visits and sending first"
+            )
+        # This single-household adapter binds all external replies to subject zero.
+        for table in (
+            "reply_actions",
+            "bindings",
+            "pending_status",
+            "outbox",
+            "subscriptions",
+            "notices",
+        ):
+            c.execute("DELETE FROM " + table)
+        c.execute("DELETE FROM operations WHERE actor='household'")
+        c.execute("UPDATE alert_epoch SET revision=?", (v + 1,))
+        row.update(ack=False, fulfilled=[], contact="Pending", consent=False)
+        state["approved"] = False
+        state["route"] = plan(state) if state["route"] else []
+        state["summary"] = None
+        c.execute("UPDATE drill SET version=version+1,body=?", (json.dumps(state),))
+    return reply({"erased": True}, v + 1)
+
+
+def coordinator(authorization):
+    if identity(authorization) != "coordinator":
+        raise HTTPException(403, "Coordinator only")
+
+
+def run_job(key, attempt):
+    with closing(connect()) as c:
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute(
+                "UPDATE planning SET status='running',updated=unixepoch() WHERE id=? AND attempt=? AND status='queued'",
+                (key, attempt),
+            ).rowcount:
+                return
+            rev = c.execute(
+                "SELECT revision FROM planning WHERE id=?", (key,)
+            ).fetchone()[0]
+            record = c.execute(
+                "SELECT body FROM drill WHERE id=1 AND version=?", (rev,)
+            ).fetchone()
+            if not record:
+                c.execute("UPDATE planning SET status='stale' WHERE id=?", (key,))
+                return
+        # Solve outside the write transaction. Cancellation fences publication.
+        try:
+            state = json.loads(record[0])
+            act(state, "coordinator", "plan", Action())
+            if state["route"] and not valid(state):
+                raise ValueError("Invalid proposal")
+        except (OSError, ValueError, KeyError, TypeError):
+            with c:
+                c.execute(
+                    "UPDATE planning SET status='failed',updated=unixepoch() WHERE id=? AND attempt=? AND status='running'",
+                    (key, attempt),
+                )
+            return
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute(
+                "SELECT 1 FROM planning WHERE id=? AND attempt=? AND status='running'",
+                (key, attempt),
+            ).fetchone():
+                return
+            changed = c.execute(
+                "UPDATE drill SET body=?,version=version+1 WHERE id=1 AND version=?",
+                (json.dumps(state), rev),
+            ).rowcount
+            c.execute(
+                "UPDATE planning SET status=?,updated=unixepoch() WHERE id=?",
+                ("proposed" if changed else "stale", key),
+            )
+
+
+@app.post(prefix + "/jobs", status_code=202)
+def submit_job(
+    background: BackgroundTasks,
+    idempotency_key: Annotated[uuid.UUID, Header()],
+    if_match: Annotated[int, Header()],
+    authorization: str = Header(""),
+):
+    coordinator(authorization)
+    key = str(idempotency_key)
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM planning WHERE updated<unixepoch()-604800")
+        old = c.execute("SELECT revision FROM planning WHERE id=?", (key,)).fetchone()
+        if old and old[0] != if_match:
+            raise HTTPException(409, "Key reused")
+        if not old:
+            if not c.execute(
+                "SELECT 1 FROM drill WHERE version=?", (if_match,)
+            ).fetchone():
+                raise HTTPException(409, "Refresh before planning")
+            if c.execute(
+                "SELECT 1 FROM planning WHERE status IN ('queued','running') AND updated>unixepoch()-120"
+            ).fetchone():
+                raise HTTPException(409, "Planning already active")
+            c.execute(
+                "INSERT INTO planning VALUES(?,?,'queued',1,unixepoch())",
+                (key, if_match),
+            )
+            background.add_task(run_job, key, 1)
+    return job_status(idempotency_key, authorization)
+
+
+@app.get(prefix + "/jobs/{job}")
+def job_status(job: uuid.UUID, authorization: str = Header("")):
+    coordinator(authorization)
+    with closing(connect()) as c:
+        row = c.execute(
+            "SELECT revision,status,attempt FROM planning WHERE id=?", (str(job),)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Unknown job")
+        return reply({"id": str(job), "status": row[1], "attempt": row[2]}, row[0])
+
+
+@app.post(prefix + "/jobs/{job}/{operation}")
+def control_job(
+    job: uuid.UUID,
+    operation: Literal["cancel", "retry"],
+    background: BackgroundTasks,
+    authorization: str = Header(""),
+):
+    coordinator(authorization)
+    key = str(job)
+    with closing(connect()) as c, c:
+        c.execute("BEGIN IMMEDIATE")
+        if operation == "cancel":
+            c.execute(
+                "UPDATE planning SET status='cancelled',updated=unixepoch() WHERE id=? AND status IN ('queued','running')",
+                (key,),
+            )
+        else:
+            row = c.execute(
+                "UPDATE planning SET status='queued',attempt=attempt+1,updated=unixepoch() WHERE id=? AND attempt<3 AND (status='failed' OR (status IN ('queued','running') AND updated<=unixepoch()-120)) AND revision=(SELECT version FROM drill WHERE id=1) RETURNING attempt",
+                (key,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(409, "Job cannot be retried")
+            background.add_task(run_job, key, row[0])
+    return job_status(job, authorization)
 
 
 if os.path.isdir("frontend/dist"):

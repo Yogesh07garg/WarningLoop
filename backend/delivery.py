@@ -56,7 +56,11 @@ def enqueue(c, dest, expected, *, approved=False):
         version, body = c.execute(
             "SELECT version,body FROM drill WHERE id=1"
         ).fetchone()
-        if version != expected or json.loads(body)["rows"][0]["ack"]:
+        if (
+            version != expected
+            or json.loads(body)["rows"][0]["ack"]
+            or not json.loads(body)["rows"][0].get("consent", True)
+        ):
             raise ValueError("Receipt no longer pending")
         expected_epoch = c.execute("SELECT revision FROM alert_epoch").fetchone()[0]
         recipient = digest(dest.recipient)
