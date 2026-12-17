@@ -1,0 +1,5 @@
+{"event": "audit_recorded", "request_id": "64ebcead-ef23-451d-bf22-c62f5429455d"}
+100 Delhi households 4 pages, largest wire bytes 23524 pointer bytes 510
+500 Delhi households 12 pages, largest wire bytes 29766 pointer bytes 1422
+1000 Delhi households 22 pages, largest wire bytes 32337 pointer bytes 2562
+DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope.

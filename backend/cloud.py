@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from .drill import seed
 from .main import Action, act, reply, scoped
+from .roads import SOURCE
 
 
 @lru_cache(maxsize=1)
@@ -64,6 +65,76 @@ def read(db, table, sk):
     return db.get_item(TableName=table, Key=key(sk), ConsistentRead=True).get("Item")
 
 
+def encoded(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def stage(db, table, body, version, previous=None):
+    """Immutable pages become visible only through the conditional STATE transaction."""
+    data = dict(body)
+    rows = data.pop("rows")
+    resources = {
+        "plan": {"route": data.pop("route"), "summary": data.pop("summary", None)},
+        "exercise": data,
+    }
+    resources.update(
+        {f"households/{i:06d}": rows[i : i + 50] for i in range(0, len(rows), 50)}
+    )
+    manifest = {}
+    old = (
+        json.loads(previous["manifest"]["S"])
+        if previous and "manifest" in previous
+        else {}
+    )
+    for name, value in resources.items():
+        payload = encoded(value)
+        if len(payload.encode()) > 350_000:
+            raise HTTPException(413, "Resource exceeds staging limit")
+        sk = "PAGE#" + name + "#" + hashlib.sha256(payload.encode()).hexdigest()
+        manifest[name] = sk
+        if old.get(name) == sk:
+            continue
+        try:
+            db.put_item(
+                TableName=table,
+                Item={**key(sk), "body": {"S": payload}},
+                ConditionExpression="attribute_not_exists(pk)",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            if read(db, table, sk)["body"]["S"] != payload:
+                raise HTTPException(503, "Staged data mismatch") from exc
+    pointer = encoded(manifest)
+    if len(pointer) > 100_000:
+        raise HTTPException(413, "Manifest exceeds staging limit")
+    return {**key("STATE"), "version": {"N": str(version)}, "manifest": {"S": pointer}}
+
+
+def restore(db, table, state):
+    if not state:
+        return seed()
+    if "manifest" not in state:
+        return json.loads(state["body"]["S"])
+    resources = {}
+    for name, sk in json.loads(state["manifest"]["S"]).items():
+        item = read(db, table, sk)
+        if (
+            not item
+            or sk
+            != "PAGE#"
+            + name
+            + "#"
+            + hashlib.sha256(item["body"]["S"].encode()).hexdigest()
+        ):
+            raise HTTPException(503, "Incomplete exercise snapshot")
+        resources[name] = json.loads(item["body"]["S"])
+    body = resources.pop("exercise")
+    body.update(resources.pop("plan"))
+    body["rows"] = [r for name in sorted(resources) for r in resources[name]]
+    return body
+
+
 def dispatch(event, db, table):
     headers = {k.lower(): v for k, v in event["headers"].items()}
     role, subject = authenticate(headers.get("authorization", ""))
@@ -71,13 +142,16 @@ def dispatch(event, db, table):
     method = event["requestContext"]["http"]["method"]
     state = read(db, table, "STATE")
     version = int(state["version"]["N"]) if state else 1
-    body = json.loads(state["body"]["S"]) if state else seed()
+    body = restore(db, table, state)
+    roads_enabled = bool(os.getenv("WARNINGLOOP_OSM")) and SOURCE.is_file()
     if path == "/api/v1/inbox" and method == "GET":
+        if role == "coordinator":
+            body["roadAsset"] = roads_enabled
         return scoped(body, role, version)
     if not path.startswith("/api/v1/drills/current/") or method != "POST":
         raise HTTPException(404, "Unknown operation")
     action = path.split("/")[-1]
-    if action in ("large", "delhi"):
+    if action in ("large", "delhi") and not roads_enabled:
         raise HTTPException(409, "Road asset unavailable on hosted drill")
     raw = event.get("body") or ""
     if len(raw) > 8192:
@@ -109,11 +183,7 @@ def dispatch(event, db, table):
         "result": {"S": json.dumps(result)},
         "expires": {"N": str(int(time.time()) + 604800)},
     }
-    record = {
-        **key("STATE"),
-        "version": {"N": str(version + 1)},
-        "body": {"S": json.dumps(body)},
-    }
+    record = stage(db, table, body, version + 1, state)
     put = {
         "TableName": table,
         "Item": record,

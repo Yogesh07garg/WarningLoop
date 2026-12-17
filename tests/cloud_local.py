@@ -79,14 +79,64 @@ def run():
     result, event = success[0]
     assert cloud.dispatch(event, db, table) == result
     items = db.scan(TableName=table)["Items"]
-    assert len(items) == 2
+    assert len([i for i in items if i["sk"]["S"].startswith("OP#")]) == 1
+    pointer = cloud.read(db, table, "STATE")
+    assert cloud.restore(db, table, pointer)["rows"][0]["ack"]
     op = next(item for item in items if item["sk"]["S"].startswith("OP#"))
     good = {"messageId": "1", "body": json.dumps({"dynamodb": {"NewImage": op}})}
     bad = {"messageId": "2", "body": "invalid"}
     assert cloud.batch([good, good, bad], db, table) == {
         "batchItemFailures": [{"itemIdentifier": "2"}]
     }
-    assert db.scan(TableName=table)["Count"] == 3
+    assert db.scan(TableName=table)["Count"] == len(items) + 1
+    from backend.drill import plan, road_seed, valid
+
+    for n in (100, 500, 1000):
+        body = road_seed(17, n)
+        body["route"] = plan(body)
+        assert valid(body)
+        staged = cloud.stage(db, table, body, 3, pointer)
+        assert cloud.read(db, table, "STATE") == pointer
+        assert cloud.restore(db, table, staged) == json.loads(json.dumps(body))
+        manifest = json.loads(staged["manifest"]["S"])
+        sizes = [
+            len(json.dumps(cloud.read(db, table, sk)).encode())
+            for sk in manifest.values()
+        ]
+        assert max(sizes) < 400 * 1024
+        print(
+            n,
+            "Delhi households",
+            len(sizes),
+            "pages, largest wire bytes",
+            max(sizes),
+            "pointer bytes",
+            len(json.dumps(staged)),
+        )
+    os.environ.update(
+        SUBJECTS=json.dumps({"operator": "coordinator", "resident": "household"}),
+        WARNINGLOOP_OSM=str(cloud.SOURCE),
+    )
+    for version, action in enumerate(["large", "plan", "approve", "closure"], start=2):
+        event["headers"] = {
+            "authorization": "Bearer "
+            + jwt.encode({**claims, "sub": "operator"}, private, algorithm="RS256"),
+            "if-match": str(version),
+            "idempotency-key": str(uuid.uuid4()),
+        }
+        event["body"] = json.dumps({"reviewed": True})
+        event["rawPath"] = "/api/v1/drills/current/" + action
+        result = cloud.dispatch(event, db, table)
+        assert result["version"] == version + 1
+        assert cloud.dispatch(event, db, table) == result
+        current = cloud.restore(db, table, cloud.read(db, table, "STATE"))
+        assert current["roads"] and len(current["rows"]) == 1000
+        if action != "large":
+            assert valid(current)
+        assert current["approved"] == (action == "approve")
+    print(
+        "Signed coordinator large Delhi reset, plan, approval and closure with replay passed"
+    )
     print(
         "DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope."
     )
