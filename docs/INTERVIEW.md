@@ -45,3 +45,7 @@ Use temporary databases and synthetic records. Never run these exercises against
 3. Add a CAP fixture that is cancelled before its parent arrives. Replay both orders. Compare the source state with the persisted household copy and explain any discrepancy.
 4. Extend the provider fixture with a delayed delivered status followed by a sent status. Verify the delivery state never regresses and acknowledgement stays false.
 5. Add a third pending household operation to tests/browser.py. Interrupt the middle response after commit and show exactly one effect per key. Repeat with a revoked volunteer and explain why automatic replay would be unsafe.
+
+## Local AWS interview question
+
+How can you tell persistence from a warm in-memory result? In SAM44 two distinct Lambda containers shared a disposable DynamoDB Local instance. The second read revision 8, checked the household receipt and open help, then replayed the closed-road proposal through the independent validator. Duplicate messages shared a job ID. An expired lease allowed takeover while the revision check fenced stale work. The harness supplied role identities and stream envelopes. Actual Cognito, Pipes, SQS delivery and IAM boundaries need separate evidence.

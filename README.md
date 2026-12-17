@@ -12,7 +12,7 @@ WarningLoop is a winter outreach drill for households, volunteers and coordinato
 |What is still gated?|[Mumbai cost review](docs/MUMBAI.md), [participant checklist](docs/PARTICIPANT.md)|
 |How can I explain the design?|[Interview practice](docs/INTERVIEW.md), [recording draft](docs/SUBMISSION.md)|
 
-The cloud adapter has local emulator evidence. AWS deployment and submission remain unverified. OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). Private extracts, flood assets and participant evidence are excluded from distribution.
+[Run the SAM and DynamoDB Local workflow](evidence/sam43.md) or review the [release checks](evidence/release44.md). The browser uses SQLite separately. AWS deployment and submission remain unverified. OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors under the [ODbL](https://www.openstreetmap.org/copyright). Private extracts, flood assets and participant evidence are excluded from distribution.
 
 [Latest local evidence](evidence/gate32.md) · [AWS hold and cost sensitivities](docs/APPROVAL.md) · [Third-party inventory](docs/ATTRIBUTION.md)
 

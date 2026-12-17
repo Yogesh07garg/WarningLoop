@@ -6,7 +6,7 @@ A household can read a cold-wave warning and still need blankets. WarningLoop ke
 
 The local implementation uses React, TypeScript, Python and SQLite. A participant received a private Telegram drill and returned independent receipt and assistance callbacks. Android testing is pending. Optional WhatsApp has fixture coverage only and remains disabled by default. The public alert preview samples SACHET separately from the synthetic exercise.
 
-The Mumbai design uses Cognito, API Gateway, Lambda, DynamoDB, EventBridge Pipes and SQS. We tested conditional publication and recovery with DynamoDB Local and a constrained Linux container. Actual AWS execution remains unverified. Replace this paragraph with measured deployment evidence only after approval and a successful run.
+The Mumbai design uses Cognito, API Gateway, Lambda, DynamoDB, EventBridge Pipes and SQS. AWS SAM CLI ran our backend against DynamoDB Local. A 500-household cold-wave exercise recovered from an expired worker lease and replanned after a closure. A second Lambda container restored and validated revision 8. Identities and queue delivery were simulated. Actual AWS execution remains unverified. Replace this paragraph with measured deployment evidence only after approval and a successful run.
 
 OpenAI Codex assisted with code, tests and documentation. Road geometry © OpenStreetMap contributors, ODbL. Review third-party licenses and exclude private flood data, contact details, credentials and personal locations before release.
 
@@ -21,7 +21,7 @@ OpenAI Codex assisted with code, tests and documentation. Road geometry © OpenS
 |65–90|Zoom to Delhi streets and credit OSM. Explain an unassigned stop and show independent validation before coordinator approval.|
 |90–115|Begin a visit, close an edge on its path and show withdrawal, the revised proposal or pause, and renewed review.|
 |115–130|Queue help offline, reopen and reconnect once. Show the Hindi draft, transcript and keyboard focus.|
-|130–155|Reserve for actual Mumbai execution. Match redacted request and job IDs to a controlled failed delivery, retry and one stored effect. Label elapsed time across cuts.|
+|130–155|Show SAM local invoke, duplicate job traces, validated revisions 5 and 8 and RESTORED in another container. Label fixture roles, queue and cuts. Substitute Mumbai evidence only after verified deployment.|
 |155–165|Show 29.183 s initial and 31.481 s penalized replan in one constrained Linux trial, zero validation violations. Churn varied. Credit OpenAI Codex. No dispatch.|
 
 ## How one request reaches a volunteer

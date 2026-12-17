@@ -1,6 +1,6 @@
 # Mumbai review sheet · hold deployment
 
-No AWS changes approved. Do not use these commands until scope, account, dates and exact resources are approved. No deployment, emergency stop or teardown command below has been exercised in AWS.
+Current participant decision, 18 December. Target below ₹50 personal spend, ₹100 contingency, intended promotional credits at most $10. No guaranteed cap. Prefer a short supervised Mumbai session. Review residual exposure including alarms, taxes, credit eligibility, availability and teardown before separate explicit authorization. Earlier hard-cap or sandbox-only language in historical notes is superseded. No AWS changes approved. Do not use these commands until scope, account, dates and exact resources are approved. No deployment, emergency stop or teardown command below has been exercised in AWS.
 
 ## Proposed inventory
 
@@ -29,7 +29,7 @@ Proposed supervised two hours only if judging allows. Start teardown at the two-
 |2 hours, 4k calls, 20 jobs, 60 ticks, one storage day|0.9679|29.39|119.92|
 |4 days, 20k calls, 100 jobs, 120 ticks|1.7027|43.28|210.97|
 
-These exclude uncontrolled ingress, excess storage tail and unrelated spending. Even $10 in credits cannot guarantee the INR 50 limit. Require verified liability protection covering both limits or remain local. No authorization to accept overruns.
+These exclude uncontrolled ingress, excess storage tail and unrelated spending. Assess possible cash overruns against the ₹100 contingency and review residual exposure before deciding. No authorization to accept overruns.
 
 ## Gate32 decision · HOLD
 
@@ -50,7 +50,7 @@ Reproduce with scripts/cost.py using the prior regional rates, illustrative ₹9
 
 A continuously refreshed trio plus one history feed generates 552,960 calls in four days before actions at 1.6/s. Three inboxes alone generate 518,400. The new browser pauses when hidden, offline, idle for two minutes or open for 15 minutes. A forgotten visible trio generates roughly 192 automatic requests before idle, plus sign-in and actions. An active 15-minute trio generates about 1,440 automatic calls before jobs. Reloads restart browser timers. The model adds one gateway preflight per request, counter writes, stream reads and 0.1 s per over-limit invocation. Check actual CORS caching, body sizes and duration on the approved origin.
 
-DynamoDB conditional counters per table reserve 19,000 regular entries, 500 household ack/help entries, 400 callbacks, 100 DELETE entries, 100 job admissions including automatic replans, 100 previews and 12 operator send attempts. No automatic reset. Conflicts and crashes can consume allowance. Planner retries are separately bounded at three claims. Counters cannot cap queue deliveries, rejected requests, Cognito, CloudFront, storage or traffic before handler execution. Exhaustion can interrupt synchronization. Stop early and preserve outstanding work. A throttle, alarm or budget cannot enforce ₹50. Require a verified arrangement that limits personal liability and credit use or keep this private and local.
+DynamoDB conditional counters per table reserve 19,000 regular entries, 500 household ack/help entries, 400 callbacks, 100 DELETE entries, 100 job admissions including automatic replans, 100 previews and 12 operator send attempts. No automatic reset. Conflicts and crashes can consume allowance. Planner retries are separately bounded at three claims. Counters cannot cap queue deliveries, rejected requests, Cognito, CloudFront, storage or traffic before handler execution. Exhaustion can interrupt synchronization. Stop early and preserve outstanding work. A throttle, alarm or budget cannot enforce ₹50. Review residual personal liability and credit use before authorization.
 
 ## Prerequisite and containment sequence
 
@@ -74,7 +74,7 @@ Expected four-day and thirty-day counts each include 20,000 HTTP calls at 0.5 s,
 
 At ₹90/USD and 18% tax, four-day retry exposure without credits is ₹154.57. With all pretax consumption covered the estimate is ₹23.58. Apply the actual FX rate to uncovered usage plus all applicable taxes, then add card and conversion charges. The [promotional terms](https://aws.amazon.com/awscredits/) exclude transaction taxes. Confirm the [billing entity and tax treatment](https://aws.amazon.com/tax-help/india/). No eligibility is assumed for any individual charge until verified.
 
-Privately check Billing → Credits for unused balance, eligible products and expiry through the last charge. Confirm invoice entity, currency and payment fees. Reserve separate debugging and judging allowances. Reject any plan that could exceed $10 credit or ₹50 total personal cost. The $2 target is a preference. Budget alerts can arrive late. Missing cumulative controls, unknown credit coverage, missing source/licence review and untested teardown keep the gate closed.
+Privately check Billing → Credits for unused balance, eligible products and expiry through the last charge. Confirm invoice entity, currency and payment fees. Reserve separate debugging and judging allowances. Compare modeled and residual exposure against the updated targets above. The $2 target is a preference. Budget alerts can arrive late. Missing cumulative controls, unknown credit coverage, missing source/licence review and untested teardown keep the gate closed.
 
 ## Release and incident procedure
 

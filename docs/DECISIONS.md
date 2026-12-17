@@ -22,3 +22,11 @@ Receipt26 supersedes channel25 only for the local F03 gate. Two-second updates a
 
 ## After 36294a8, 17 December 2026
 Participant amendment supersedes original PROJECT_SPEC and FEATURE_SPEC scope. F14 joins optional F13 and F30. Keep TESTING_SPEC delivery criteria intact for any future F14 PASS. No Meta onboarding or live test required for release. All other gates unchanged. Of 27 mandatory, four PASS and 23 PARTIAL.
+
+## Release44 · 18 December 2026
+
+Participant decisions supersede conflicting historical funding notes. Target below ₹50 out of pocket with ₹100 contingency, up to $10 intended promotional credit use. No guarantee or requirement for a protected sandbox. Retain Mumbai, low concurrency and supervised window. Review actual credit coverage, residual ingress and retention exposure, alarms and teardown timing before a separate explicit provisioning decision. No plan, apply, push, upload, history edit or submission authorized.
+
+Local alternative uses SAM CLI and DynamoDB Local as verified in evidence/sam43.md. F24–26 continue to require managed infrastructure. Keep acceptance at 7 PASS and 20 PARTIAL. F18 meets the narrow TESTING_SPEC replay exercise but FEATURE_SPEC explicitly requires calibrated, domain-reviewed capacity, loss, geography and time-dependent changes. It specifies no formal credential. Seek relevant experience and documented review. F04 requires policy review, F15 and F16 require human approval and comprehension. A language review cannot validate emergency policy.
+
+For a source-only release install dependencies from the lockfiles. Do not redistribute cached wheels, Docker images or private datasets. Use the public grid and generated street tests. The original OSM graph is preserved in prior commits for the 360 benchmark observations. New road exclusions change graph reachability. No optimization changes or retrospective adjustment.

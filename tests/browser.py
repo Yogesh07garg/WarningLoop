@@ -175,6 +175,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert c.locator("progress").count() == 5
     h.get_by_label("Drill transcript language").select_option("hi")
     h.locator("p[lang=hi]").wait_for()
+    assert "भीषण शीत लहर" in h.locator("p[lang=hi]").inner_text()
     print("Benchmark panel and Hindi draft visible")
     c.get_by_text("Enable volunteer 02").click()
     c.locator(".leg").filter(has_text="V2 /").first.wait_for()

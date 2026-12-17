@@ -14,7 +14,7 @@ Student verification is participant-confirmed complete. No repeat verification r
 2. Check GitHub administrator access, required checks on main and two independently approved deployment environments. Keep the candidate private.
 3. Perform the Motorola procedure below. Record the exact OS, browser, build and failing steps.
 4. A fluent EN/HI reviewer should read and listen to both transcripts independently, repeat the place, time, numeric values and each negation, flag pronunciation changes and sign or reject the exact build. An emergency outreach coordinator experienced in cold-weather welfare visits should assess winter-v1 separately. Score the same unacknowledged case with heating missing versus limited (+20), mobility limited (+40), urgent cutoff at exactly 30 min (+20), then acknowledged with outstanding help (+100). Base 10. Unknowns contribute zero and require review. Deadlines are synthetic inputs. Record unsafe orderings, exclusions, corrections and dated sign-off. No implied participant qualification.
-5. After hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
+5. After choosing the verified local path or obtaining hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
 
 ## Private Android rehearsal · one Motorola session
 
@@ -33,7 +33,17 @@ With adb installed, use .\scripts\android.ps1 in another terminal instead of con
 4. Disconnect. Request Blankets then confirm receipt. Reload, close and reopen the tab while disconnected. Check pending work or cached shell and record any sign-in limitation. Restore forwarding and the same role. The test server replaces one committed success with 503. Expect two console messages showing injection and same-key retry, exactly one open Blankets request, receipt confirmed and no pending actions. This is fault injection, not a measured network failure.
 5. Go offline again. Queue Warm clothing. On desktop advance five minutes, then reconnect. Verify a retained conflict after reload and discard only this test conflict after checking desktop. Exit role. Have the coordinator build, review and approve a proposal.
 6. Enter Volunteer on the phone. Deny GPS, grant in site settings, check visible accuracy and age, stop, grant again and revoke while active. Background the tab. Verify collection stops. Disconnect and queue a previous contact. On desktop confirm the simulated volunteer has stopped and select Release offline volunteer 01. Reconnect and verify conflict, no stale completion and no authority to start. Review before discarding. Record P/F/U per observed step, never assume success.
-7. Stop forwarding, revoke USB authorization, disable debugging and stop the server. Retain only private redacted observations. Do not test Telegram or WhatsApp.
+7. Last, after resolving queues, select Delhi / 1,000 households on the laptop in the private build. Open Coordinator on the phone. Time the reset and first interaction. Toggle Show individual markers, compare count with list then filter and compare again. Pan, select a point and check legend, attribution, route after Build proposal and no horizontal overflow. Record load time, stalls and failures. Mark unavailable if the private asset is absent. Avoid recording personal coordinates or restricted assets.
+8. Stop forwarding, revoke USB authorization, disable debugging and stop the server. Retain only private redacted observations. Do not test Telegram or WhatsApp.
+
+### Reviewer card for the same session
+
+Use the initial Lucknow grid before Delhi reset. Read then listen without looking. Repeat hazard, city, receipt, assistance and the negation. Record language, voice, misunderstood words, corrections and dated approve/reject per language. Check missing audio leaves readable text. The current message has no time or number. Mark those checks untested. For a separate comprehension probe use “Exercise only. At 18:30 check 2 blankets. Do not dispatch.” / “केवल अभ्यास। 18:30 बजे 2 कंबल जाँचें। किसी को न भेजें।” This probe is outside the app and cannot establish product approval.
+
+* Synthetic drill. Severe cold wave in Lucknow. Confirm receipt or request assistance. No emergency services will be sent.
+* यह एक अभ्यास है। लखनऊ में भीषण शीत लहर का अभ्यास। संदेश मिलने की पुष्टि करें या सहायता माँगें। कोई आपातकालीन सेवा नहीं भेजी जाएगी।
+
+Flag any loss of severity in the Hindi draft. For each retry record queued, reconnect and settled times, count and both console markers. Note battery before/after foreground GPS, fix latency, accuracy, age, stop and last update time. Mark eviction risk even on successful reopen. Never force-clear storage containing pending work. Keep observations under evidence/private. One session, about 20–30 minutes.
 
 ## Local inbound validation
 
