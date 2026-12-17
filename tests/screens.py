@@ -45,13 +45,21 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     denied.close()
     print("Unassigned and role-denial states verified")
     c = page("coordinator", 1440)
-    c.get_by_text("Build proposal").click()
+
     c.on("dialog", lambda d: d.accept())
-    c.get_by_text("Approve exercise").click()
+    c.get_by_text("Delhi road drill").click()
+    c.get_by_text("Central Delhi", exact=False).wait_for(timeout=30000)
+    c.get_by_text("Build proposal").click()
+    c.get_by_text("Approve exercise").click(timeout=30000)
     c.get_by_text("Approved exercise").wait_for()
     for role in ("coordinator", "household", "volunteer"):
         for width in (360, 1440):
             p = page(role, width)
+            if role != "household":
+                p.locator(".leaflet-container").first.evaluate(
+                    "el=>el.scrollIntoView({block:'center'})"
+                )
+                p.wait_for_timeout(600)
             p.screenshot(path=f"evidence/private/{sys.argv[1]}-{role}-{width}.png")
             print(
                 role,

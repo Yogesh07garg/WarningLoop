@@ -12,7 +12,19 @@ import {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { Snowflake, RadioTower, Home, Footprints, Volume2 } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Route,
+  Sliders,
+  Bell,
+  ChartBar,
+  Snowflake,
+  RadioTower,
+  Home,
+  Footprints,
+  Volume2,
+} from "lucide-react";
 import "./style.css";
 type Row = {
   id: number;
@@ -341,7 +353,7 @@ function Dashboard({ token }: { token: string }) {
             : "Drill response synchronized",
         );
       } else {
-        if (!hosted && action === "plan") {
+        if (action === "plan") {
           let job = await request("jobs", {
             method: "POST",
             headers: {
@@ -356,7 +368,9 @@ function Dashboard({ token }: { token: string }) {
             i < 240 && ["queued", "running"].includes(job.data.status);
             i++
           ) {
-            await new Promise((resolve) => setTimeout(resolve, 500));
+            await new Promise((resolve) =>
+              setTimeout(resolve, hosted ? 2000 : 500),
+            );
             job = await request("jobs/" + id, { headers });
           }
           await refresh();
@@ -383,6 +397,16 @@ function Dashboard({ token }: { token: string }) {
       setBusy(false);
     }
   }
+  const [audio, setAudio] = useState("Listen");
+  const [section, setSection] = useState(location.hash || "#overview");
+  useEffect(() => {
+    const changed = () => setSection(location.hash || "#overview");
+    window.addEventListener("hashchange", changed);
+    return () => {
+      window.removeEventListener("hashchange", changed);
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
   const [hindi, setHindi] = useState(false);
   const warning = hindi
     ? "यह एक अभ्यास है। " +
@@ -413,7 +437,23 @@ function Dashboard({ token }: { token: string }) {
               ? {}
               : { source: "Official alerts", results: "Benchmarks & audit" }),
           }).map(([id, title]) => (
-            <a key={id} href={"#" + id}>
+            <a
+              key={id}
+              href={"#" + id}
+              aria-current={section === "#" + id ? "location" : undefined}
+            >
+              {
+                (
+                  {
+                    overview: <LayoutDashboard />,
+                    outreach: <Users />,
+                    routes: <Route />,
+                    controls: <Sliders />,
+                    source: <Bell />,
+                    results: <ChartBar />,
+                  } as Record<string, React.ReactNode>
+                )[id]
+              }
               {title}
             </a>
           ))}
@@ -421,7 +461,13 @@ function Dashboard({ token }: { token: string }) {
       )}
       <small id="overview">
         {s.role} / {time(s.clock)} IST · DRILL CLOCK /{" "}
-        {error ? "Sync interrupted" : "Connected"} / {items.length} queued
+        {error
+          ? "Connection interrupted"
+          : items.length
+            ? "Online"
+            : "Online — All changes saved"}{" "}
+        {items.length > 0 &&
+          " · " + items.length + " saved on this device, awaiting confirmation"}
       </small>
       <div className="banner">
         <Snowflake size={40} />
@@ -498,6 +544,7 @@ function Dashboard({ token }: { token: string }) {
               value={hindi ? "hi" : "en"}
               onChange={(e) => {
                 window.speechSynthesis?.cancel();
+                setAudio("Listen");
                 setHindi(e.target.value === "hi");
               }}
             >
@@ -512,20 +559,35 @@ function Dashboard({ token }: { token: string }) {
               <div className="audio flex flex-wrap gap-2">
                 <button
                   onClick={() => {
-                    speechSynthesis.cancel();
-                    speechSynthesis.speak(
-                      Object.assign(new SpeechSynthesisUtterance(warning), {
-                        lang: hindi ? "hi-IN" : "en-IN",
-                      }),
-                    );
+                    if (audio === "Pause") {
+                      speechSynthesis.pause();
+                      setAudio("Resume");
+                      return;
+                    }
+                    if (audio === "Resume") {
+                      speechSynthesis.resume();
+                      setAudio("Pause");
+                      return;
+                    }
+                    const utterance = new SpeechSynthesisUtterance(warning);
+                    utterance.lang = hindi ? "hi-IN" : "en-IN";
+                    utterance.onend = () => setAudio("Listen");
+                    utterance.onerror = () => setAudio("Listen");
+                    speechSynthesis.speak(utterance);
+                    setAudio("Pause");
                   }}
                 >
-                  <Volume2 />
-                  Listen
+                  <Volume2 aria-hidden="true" />
+                  {audio}
                 </button>
-                <button onClick={() => speechSynthesis.pause()}>Pause</button>
-                <button onClick={() => speechSynthesis.resume()}>Resume</button>
-                <button onClick={() => speechSynthesis.cancel()}>Stop</button>
+                <button
+                  onClick={() => {
+                    speechSynthesis.cancel();
+                    setAudio("Listen");
+                  }}
+                >
+                  Stop
+                </button>
               </div>
             )}
             <hr />
@@ -890,9 +952,13 @@ function Dashboard({ token }: { token: string }) {
               )}
               {!s.route.length
                 ? "No current stops. Check availability and deadlines."
-                : s.route.map((l) => (
+                : s.route.map((l, index) => (
                     <p className="leg" key={l.id}>
                       <strong>
+                        {s.role !== "coordinator" &&
+                          (index === 0
+                            ? "Next visit · "
+                            : "Stop " + (index + 1) + " · ")}
                         V{(l.worker ?? 0) + 1} / {label(l.id)} · finish{" "}
                         {time(l.finish)}
                       </strong>{" "}

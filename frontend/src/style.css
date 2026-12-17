@@ -502,3 +502,43 @@ nav strong {
     padding: 5px;
   }
 }
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+nav a[aria-current] {
+  background: #216079;
+  border-radius: 8px;
+  box-shadow: inset 4px 0 #9ce6da;
+}
+nav svg {
+  width: 19px;
+  flex: none;
+}
+.counts article:last-child strong {
+  color: #12634e;
+}
+select[aria-label="Drill transcript language"] {
+  font-size: 1.25rem;
+  min-height: 54px;
+  width: 100%;
+}
+.coverage meter {
+  width: 100%;
+  height: 24px;
+}
+@media (max-width: 1099px) {
+  .console nav {
+    flex-wrap: wrap;
+  }
+  .console nav a {
+    white-space: normal;
+    flex: 1 1 124px;
+    padding: 6px;
+  }
+  .console nav strong {
+    width: 100%;
+  }
+}
