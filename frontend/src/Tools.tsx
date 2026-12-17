@@ -3,15 +3,35 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 type Pair = [number, number];
 export function Roads({
+  token,
   points,
   lines,
 }: {
+  token?: string;
   points: { point?: Pair; id: number }[];
   lines: Pair[][];
 }) {
+  const [layer, showLayer] = useState<GeoJSON.FeatureCollection>();
+  const [error, showError] = useState("");
+  async function toggle() {
+    if (layer) {
+      showLayer(undefined);
+      return;
+    }
+    try {
+      const response = await fetch("/api/v1/layers/river", {
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok) throw Error();
+      showLayer((await response.json()).data);
+      showError("");
+    } catch {
+      showError("Verified local raster unavailable");
+    }
+  }
   const ref = useRef<HTMLDivElement>(null);
   const key = JSON.stringify([
-    points.map((p) => p.id),
+    points.map((p) => [p.id, p.point]),
     lines,
     points[0]?.point,
   ]);
@@ -24,9 +44,21 @@ export function Roads({
       )
       .addTo(map);
     const group = L.featureGroup().addTo(map);
+    if (layer)
+      L.geoJSON(layer, {
+        interactive: false,
+        style: (f) => ({
+          stroke: false,
+          fillOpacity: 0.65,
+          fillColor: ["#eee", "#92cced", "#518cdb", "#564ab4", "#29125e"][
+            f?.properties.code
+          ],
+        }),
+      }).addTo(group);
     points.forEach((p) => {
       if (p.point)
         L.circleMarker(p.point, {
+          className: "household-marker",
           radius: 5,
           color: "#9b4800",
           fillOpacity: 0.8,
@@ -43,9 +75,33 @@ export function Roads({
     return () => {
       map.remove();
     };
-  }, [key]);
+  }, [key, layer]);
   return (
     <>
+      {token && (
+        <button onClick={toggle}>
+          {layer ? "Hide static flood layer" : "Review static flood layer"}
+        </button>
+      )}
+      {error && <p>{error}</p>}
+      {layer && (
+        <aside>
+          <p>
+            Private review / CEMS-JRC RP100 modeled river hazard / retrieved 7
+            Dec 2026 / 0.000833 degree cells. Depth classes are source codes,
+            not metres. Uncolored areas include nodata (255). No current flood
+            or road safety information.
+          </p>
+          {["#92cced", "#518cdb", "#564ab4", "#29125e"].map((color, i) => (
+            <span
+              key={color}
+              style={{ borderLeft: "14px solid " + color, padding: "0 8px" }}
+            >
+              Class {i + 1}
+            </span>
+          ))}
+        </aside>
+      )}
       <div
         aria-label="Synthetic households and proposed paths"
         ref={ref}

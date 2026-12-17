@@ -59,3 +59,32 @@ def test_validate(number):
     assert valid(s)
     s["route"][0]["finish"] -= 1
     assert not valid(s)
+
+
+def test_multi_worker_handoff(client):
+    c = client
+    o, w, b = [login(c, k) for k in ("coordinator", "volunteer", "backup")]
+    assert c.get("/api/v1/inbox", headers=b).status_code == 403
+    assert post(c, o, "backup", 1).is_success
+    assert post(c, o, "plan", 2).is_success
+    assert post(c, o, "approve", 3, reviewed=True).is_success
+
+    def route(h):
+        return c.get("/api/v1/inbox", headers=h).json()["data"]["route"]
+
+    first, second = route(w), route(b)
+    assert (
+        first
+        and second
+        and not {x["id"] for x in first}.intersection(x["id"] for x in second)
+    )
+    assert post(c, b, "Reached", 4, target=first[0]["id"]).status_code == 403
+    assert post(c, b, "Reached", 4, target=second[0]["id"]).is_success
+    assert post(c, w, "availability", 5).is_success
+    assert not route(b) and not route(w)
+    proposal = route(o)
+    assert proposal and all(x["worker"] == 1 for x in proposal)
+    assert proposal[0]["path"][0] == second[0]["path"][-1]
+    assert proposal[0]["finish"] > second[0]["finish"]
+    assert post(c, o, "approve", 6, reviewed=True).is_success
+    assert route(b) == proposal

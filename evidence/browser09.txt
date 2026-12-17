@@ -1,0 +1,9 @@
+Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified
+Offline help persisted through reload and synchronized
+Stale version retained after reconnect and reload. Explicit discard verified.
+Response dropped after HTTP 200, same idempotency key retried once, queue cleared
+Delhi route and Leaflet preview loaded
+Benchmark panel and Hindi draft visible
+Second volunteer scoped Delhi route, emulated foreground GPS stop and reapproval after withdrawal verified
+Local CEMS/JRC class polygons rendered and toggled off
+1000 markers and list records, filtered parity and desktop overflow verified

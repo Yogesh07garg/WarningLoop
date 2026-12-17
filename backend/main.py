@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .drill import plan, priority, road_seed, seed, valid
+from .drill import assigned, plan, priority, road_seed, seed, team, valid
 
 app = FastAPI()
 app.add_middleware(
@@ -77,7 +77,7 @@ def health():
 
 @app.post(prefix + "/local/{role}")
 def local(
-    role: Literal["household", "coordinator", "volunteer"],
+    role: Literal["household", "coordinator", "volunteer", "backup"],
     request: Request,
     x_drill: str = Header(),
 ):
@@ -119,8 +119,20 @@ def inbox(authorization: str = Header("")):
             "clock": s["clock"],
             "categories": categories,
         }
-    if role == "volunteer":
-        s.pop("summary", None)
+    if role in ("volunteer", "backup"):
+        worker = int(role == "backup")
+        if worker and "backup" not in s:
+            raise HTTPException(403, "Coordinator must enable volunteer 02")
+        member = team(s)[worker]
+        s["route"] = assigned(s, worker)
+        s.update(
+            available=member["available"],
+            started=member.get("started"),
+            position=member["position"],
+            clock=max(s["clock"], member.get("elapsed", 0)),
+        )
+        for field in ("backup", "completed", "elapsed", "summary", "segment"):
+            s.pop(field, None)
         if not s["approved"]:
             s["route"] = []
         s["rows"] = [s["rows"][leg["id"]] for leg in s["route"]]
@@ -131,13 +143,20 @@ def inbox(authorization: str = Header("")):
 
 
 class Action(BaseModel):
-    target: int = Field(default=0, ge=0, lt=100)
+    target: int = Field(default=0, ge=0, lt=1000)
     category: str = ""
     reviewed: bool = False
     number: int = Field(default=17, ge=0, le=999999)
 
 
 def act(s, role, action, a):
+    worker = int(role == "backup")
+    if worker and "backup" not in s:
+        raise HTTPException(403, "Volunteer unavailable")
+    member = team(s)[worker]
+    mine = assigned(s, worker)
+    if a.target >= len(s["rows"]):
+        raise HTTPException(404, "Unknown drill record")
     r = s["rows"][a.target]
     if role == "household" and a.target == 0 and action in ("ack", "help"):
         if action == "help":
@@ -158,7 +177,15 @@ def act(s, role, action, a):
             s["approved"] = True
             return
         if action == "release" and a.reviewed and s.get("paused"):
-            s.update(started=None, paused=False)
+            for person in team(s):
+                person["started"] = None
+            s["paused"] = False
+        elif action == "backup" and "backup" not in s:
+            s["backup"] = {
+                "position": s.get("home", 0),
+                "available": True,
+                "elapsed": s["clock"],
+            }
         elif action == "closure":
             if s.get("roads") and not s["closed"] and s["route"]:
                 path = s["route"][0]["path"]
@@ -171,9 +198,9 @@ def act(s, role, action, a):
             s.clear()
             s.update(seed(a.number))
             return
-        elif action == "delhi" and a.reviewed:
+        elif action in ("delhi", "large") and a.reviewed:
             try:
-                new = road_seed(a.number)
+                new = road_seed(a.number, 1000 if action == "large" else 100)
             except (OSError, ValueError) as exc:
                 raise HTTPException(503, "Verified OSM extract unavailable") from exc
             s.clear()
@@ -184,22 +211,29 @@ def act(s, role, action, a):
             r["fulfilled"].append(a.category)
         else:
             raise HTTPException(422, "Invalid action")
-    elif role == "volunteer" and action == "availability":
-        s["available"] = not s["available"]
+    elif role in ("volunteer", "backup") and action == "availability":
+        member["available"] = not member["available"]
     elif (
-        role == "volunteer"
+        role in ("volunteer", "backup")
         and action in ("Reached", "Unreached", "start")
         and s["approved"]
-        and s["route"]
-        and s["route"][0]["id"] == a.target
+        and mine
+        and mine[0]["id"] == a.target
     ):
         if action == "start":
-            s["started"] = a.target
+            member["started"] = a.target
             return
-        leg = s["route"].pop(0)
-        s.update(started=None, completed=s.get("completed", 0) + 1)
+        leg = mine[0]
+        s["route"].remove(leg)
+        member.update(
+            started=None,
+            completed=member.get("completed", 0) + 1,
+            elapsed=leg["finish"],
+            position=r["node"],
+        )
         r["contact"] = action
-        s.update(clock=leg["finish"], position=r["node"], approved=bool(s["route"]))
+        s["clock"] = max(s["clock"], min(p.get("elapsed", 0) for p in team(s)))
+        s["approved"] = bool(s["route"])
         return
     else:
         raise HTTPException(403, "Outside drill scope")
@@ -331,6 +365,23 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
                 raise HTTPException(409, "Invalid or stale binding") from exc
 
     return await run_in_threadpool(commit)
+
+
+@app.get(prefix + "/layers/river")
+def river(request: Request, authorization: str = Header("")):
+    if (
+        identity(authorization) != "coordinator"
+        or os.getenv("LOCAL_DRILL") != "1"
+        or request.client is None
+        or request.client.host != "127.0.0.1"
+    ):
+        raise HTTPException(403, "Private local review only")
+    from .hazard import overlay
+
+    try:
+        return reply(overlay(), 1)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Verified local raster unavailable") from exc
 
 
 if os.path.isdir("frontend/dist"):

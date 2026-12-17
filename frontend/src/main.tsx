@@ -21,6 +21,7 @@ type Row = {
 };
 type State = {
   role: string;
+  backup?: { available: boolean };
   roads?: boolean;
   paused?: boolean;
   started?: number;
@@ -40,6 +41,7 @@ type State = {
     id: number;
     path: number[];
     finish: number;
+    worker?: number;
     geometry?: [number, number][];
     meters?: number;
   }[];
@@ -110,12 +112,14 @@ function App() {
             be sent.
           </p>
           <div className="flex gap-3 flex-wrap">
-            {["coordinator", "household", "volunteer"].map((role, i) => (
-              <button key={role} onClick={() => enter(role)}>
-                {[<RadioTower />, <Home />, <Footprints />][i]}
-                {role}
-              </button>
-            ))}
+            {["coordinator", "household", "volunteer", "backup"].map(
+              (role, i) => (
+                <button key={role} onClick={() => enter(role)}>
+                  {[<RadioTower />, <Home />, <Footprints />][i]}
+                  {role === "backup" ? "Volunteer 02" : role}
+                </button>
+              ),
+            )}
           </div>
           <p role="alert">{error}</p>
         </main>
@@ -151,7 +155,7 @@ function Dashboard({ token }: { token: string }) {
       if (!navigator.onLine) throw Error("Disconnected");
       await sync(role, token);
       const r = await request("inbox", { headers });
-      if (r.version >= latest.current) {
+      if (r.version > latest.current) {
         apply(r);
         await save(role, r);
       }
@@ -367,6 +371,16 @@ function Dashboard({ token }: { token: string }) {
                 </div>
                 <article>
                   <h2>Outreach controls</h2>
+                  {s.backup ? (
+                    <p>
+                      Volunteer 02 /{" "}
+                      {s.backup.available ? "Available" : "Unavailable"}
+                    </p>
+                  ) : (
+                    <button onClick={() => send("backup")}>
+                      Enable volunteer 02
+                    </button>
+                  )}
                   <p>
                     Volunteer 01 · {s.available ? "Available" : "Unavailable"} ·
                     {s.roads ? "Road segment" : "Link 0–1"}{" "}
@@ -381,6 +395,15 @@ function Dashboard({ token }: { token: string }) {
                       }
                     >
                       Delhi road drill
+                    </button>
+                    <button
+                      onClick={() =>
+                        confirm(
+                          "Replace current drill with 1,000 synthetic Delhi households?",
+                        ) && send("large", 0, "", true)
+                      }
+                    >
+                      Delhi / 1,000 households
                     </button>
                     <button onClick={() => send("plan")}>Build proposal</button>
                     <button onClick={() => send("closure")}>
@@ -424,7 +447,8 @@ function Dashboard({ token }: { token: string }) {
                 <p>
                   {s.summary.engine} · {s.summary.unassigned.length} unassigned
                   · {s.summary.urgent_unassigned.length} open requests
-                  unassigned · {s.summary.churn[1]} sequence changes
+                  unassigned · {s.summary.churn[0]} volunteer switches /{" "}
+                  {s.summary.churn[1]} sequence changes
                 </p>
               )}
               {s.paused && s.role === "coordinator" && (
@@ -440,9 +464,11 @@ function Dashboard({ token }: { token: string }) {
               )}
               {s.roads && (
                 <Roads
+                  token={s.role === "coordinator" ? token : undefined}
                   points={rows.filter(
                     (r) =>
                       s.role === "volunteer" ||
+                      s.role === "backup" ||
                       filter === "All" ||
                       (filter === "Help" ? r.help.length : r.pending),
                   )}
@@ -456,7 +482,8 @@ function Dashboard({ token }: { token: string }) {
                 : s.route.map((l) => (
                     <p key={l.id}>
                       <strong>
-                        {label(l.id)} · finish {time(l.finish)}
+                        V{(l.worker ?? 0) + 1} / {label(l.id)} · finish{" "}
+                        {time(l.finish)}
                       </strong>{" "}
                       · {s.roads ? l.meters + " m" : l.path.join(" → ")}
                     </p>
@@ -472,7 +499,7 @@ function Dashboard({ token }: { token: string }) {
                   Approve exercise
                 </button>
               )}
-              {s.role === "volunteer" && h && (
+              {(s.role === "volunteer" || s.role === "backup") && h && (
                 <>
                   <h2>Next · {label(h.id)}</h2>
                   <p>{h.help.join(", ") || "Receipt follow-up"}</p>
@@ -516,7 +543,7 @@ function Dashboard({ token }: { token: string }) {
                   )
                   .sort((a, b) => b.score - a.score)
                   .map((r) => (
-                    <section key={r.id}>
+                    <section data-household={r.id} key={r.id}>
                       <strong>
                         {label(r.id)} · {r.ack ? "Received" : "Unconfirmed"} ·
                         Due {time(r.deadline)}
@@ -552,7 +579,7 @@ function Dashboard({ token }: { token: string }) {
           <Evidence token={token} />
         </>
       )}
-      {s.role === "volunteer" && <GPS />}
+      {(s.role === "volunteer" || s.role === "backup") && <GPS />}
     </main>
   );
 }

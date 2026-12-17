@@ -113,6 +113,44 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.get_by_label("Drill transcript language").select_option("hi")
     h.locator("p[lang=hi]").wait_for()
     print("Benchmark panel and Hindi draft visible")
+    c.get_by_text("Enable volunteer 02").click()
+    c.get_by_text("V2 /", exact=False).first.wait_for()
+    c.get_by_text("Approve exercise").click()
+    c.get_by_text("Approved exercise").wait_for()
+    backup = page("Volunteer 02", 360)
+    backup.get_by_text("Next", exact=False).first.wait_for()
+    backup.context.grant_permissions(["geolocation"])
+    backup.context.set_geolocation({"latitude": 0, "longitude": 0, "accuracy": 50})
+    backup.get_by_text("Allow local GPS check").click()
+    backup.get_by_text("Device only", exact=False).wait_for()
+    backup.get_by_text("Stop GPS").click()
+    backup.get_by_text("fix cleared", exact=False).wait_for()
+    backup.get_by_text("Mark unavailable").click()
+    c.get_by_text("Volunteer 02 / Unavailable").wait_for()
+    c.get_by_text("Approve exercise").wait_for()
+    assert c.get_by_text("V2 /", exact=False).count() == 0
+    print(
+        "Second volunteer scoped Delhi route, emulated foreground GPS stop and reapproval after withdrawal verified"
+    )
+    c.get_by_text("Review static flood layer").click()
+    c.get_by_text("Private review", exact=False).wait_for()
+    assert c.locator(".leaflet-overlay-pane path").count() >= 177
+    c.get_by_text("Hide static flood layer").click()
+    print("Local CEMS/JRC class polygons rendered and toggled off")
+    c.get_by_text("Delhi / 1,000 households").click()
+    c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()
+    c.get_by_label("Filter households").select_option("All")
+    c.wait_for_function("document.querySelectorAll('.household-marker').length===1000")
+    assert c.locator("[data-household]").count() == 1000
+    assert c.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    c.get_by_label("Filter households").select_option("Outstanding")
+    c.wait_for_function("document.querySelectorAll('.household-marker').length<1000")
+    assert (
+        c.locator("[data-household]").count() == c.locator(".household-marker").count()
+    )
+    print(
+        "1000 markers and list records, filtered parity and desktop overflow verified"
+    )
     browser.close()
     server.should_exit = True
     thread.join(5)

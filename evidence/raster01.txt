@@ -1,0 +1,1 @@
+RP100 Delhi window 177 polygons 7323 nodata cells [1, 2, 3]
