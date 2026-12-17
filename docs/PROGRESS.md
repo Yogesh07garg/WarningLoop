@@ -153,3 +153,10 @@ PhoneTrial uses a fresh ignored database, one help success replaced with a 503 a
 
 ## cold35 · F20 PASS
 [Run and limits](../evidence/cold35.md). 7 mandatory PASS, 20 PARTIAL. 360 validated static runs across two local environments, paired dynamic churn and retained timing outliers. Synthetic demand and private graph. AWS latency remains unverified.
+
+## sprint42 · 18 December 2026
+From ec10284, F02, F07 and F20 passed their local contracts. 7 mandatory PASS, 20 PARTIAL, 0 FAIL. F14 optional PARTIAL, F13/F30 unbuilt. No AWS deployment or provider calls. Work by participant with OpenAI Codex.
+
+* python -m pytest -q -p no:cacheprovider tests passed 65, one Starlette warning. New test_properties checks 48 deterministic workloads and invalidated consent, active, safety and timing mutations. Ruff, CI mypy on 17 backend modules, node frontend/poll.test.mjs, npm frontend lint/build and Terraform fmt/validate for both roots passed.
+* 7caba33 offline local clone without private inputs, uv venv --offline --python 3.12, uv pip install --offline -r requirements.txt, uv pip check compatible 57 packages, 62 passed two private skips, npm.cmd --prefix frontend ci --offline --no-audit and build passed, 9835 byte frontend notice. New tests.public_browser passed Edge coordinator 1440, household and volunteer 360 on grid heatwave, checks no unnamed sampled controls. Hosted CI unverified.
+* F10 requires phone and distribution review, F18 qualified calibration, F27 device and hosted provider regression, F29 independent signed-out reproduction and native review. No repeats of the consented Telegram trial. Next check cold-start and stale-source operational alarms, real envelope compatibility, erasure across derived copies and deployment prerequisites under protected funding. See APPROVAL.md, CLOSURE.md and PARTICIPANT.md. No authorization inferred.

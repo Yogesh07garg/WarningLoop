@@ -42,3 +42,10 @@ Why use both idempotency and revision checks? Idempotency recognizes repeated co
 Why is route validation independent? A cache or solver can produce a schedule inconsistent with the graph. Try changing a leg duration by one second and verify replay rejects it. Then force a zero CP budget and inspect the validated fallback.
 
 What would you change for production? Replace single-process jobs with durable leased workers, keep conditional writes, isolate jurisdictions and subject identities, enforce verified revocation, test signed callbacks through a protected host and test Android offline storage loss. Explain the IAM and billing gates before suggesting deployment.
+
+
+## Public grid smoke · 18 December
+
+After the build run python -m tests.public_browser from the repository root in the project environment. Uses desktop Edge on Windows, Playwright Chromium on Linux. No road or raster input. Exercises approved synthetic heatwave routes, mobile household transcript and volunteer stop, accessible names and horizontal overflow checks. CI installs the matching Playwright Chromium package during verification. The full tests.browser still requires private fixtures.
+
+To reproduce timed events select Volunteers & drill, choose Cold wave, Flood or Heatwave, seed 91, start a timed exercise and advance six times. Expect delayed receipts, outage at minutes 10 and 15, closure from 10 through 20, volunteer 02 unavailable at 15 and restored at 30. H-001 remains interactive. Repeat a reset with the same seed for comparison. Do not assume domain calibration for any hazard.

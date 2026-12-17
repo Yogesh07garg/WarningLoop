@@ -1,4 +1,4 @@
-# Closure matrix / 17 December 2026
+# Closure matrix / 18 December 2026
 
 [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
@@ -15,14 +15,14 @@
 |F07|Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected.|PASS|[flight38](../evidence/flight38.md) Nine two-worker scenarios, browser offline release, three coalesced changes and guard01 churn comparison|Synthetic in-flight positions. Physical connectivity tracked under F09/F11.|
 |F08|Close edge, affected path invalidated, valid alternate or no route; reopen and recompute.|PASS|unit18 scheduled affected Delhi path, both directions excluded, valid replacement, reopening, isolated destination reason and interrupted pause. browser25 impact confirmation | Local acceptance met. One interval at a time, conservative early avoidance|
 |F09|Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation.|PARTIAL|browser25 ordered dependent requests and duplicate recovery | Physical reopen, eviction and revoked volunteer report resolution|
-|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | Clustering, production tile rights, phone and marker timing review|
+|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | map39 passed grouped and individual timing and parity locally. Phone and production map rights review remain|
 |F11|Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates.|PARTIAL|browser25 coarse foreground sharing and permission denial | Physical accuracy, background and battery checks, server revocation under lost connectivity|
 |F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PASS|[telegram21](../evidence/telegram21.md) participant delivery and polling, fixture forgery, duplicate and retry tests | Local provider only. Hosted callbacks remain unverified|
 |F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|Optional PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
 |F15|Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original.|PARTIAL|English and draft Hindi rehearsal | Fluent reviewer approval of numbers, negation, times and location|
 |F16|Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review.|PARTIAL|Desktop speech controls | Motorola voice availability, comprehension and fallback|
 |F17|Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution.|PARTIAL|browser25 private verified RP100 overlay | Publisher raw class key and redistribution basis or final private-only distribution review|
-|F18|Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default.|PARTIAL|Grid and Delhi winter reset | Timed scenario replay, non-winter selection and event evidence|
+|F18|Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default.|PARTIAL|replay40 timed 500-record cold, flood and heatwave simulation, outage, closure and volunteer changes | Qualified scenario calibration and domain review|
 |F19|Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured.|PARTIAL|unit18 failure and retry fixtures | Repeated recovery timing across device restart, outage and real redelivery|
 |F20|Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations.|PASS|[cold35](../evidence/cold35.md) 360 validated static runs across two local environments, paired dynamic churn and retained timing outliers|Synthetic demand and private graph. AWS latency remains unverified.|
 |F21|Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied.|PARTIAL|Local role denial and signed fixture | Hosted Cognito expiry, isolation, revocation and key rotation|
@@ -31,9 +31,9 @@
 |F24|Actual AWS source-to-queue-to-store-to-client workflow, retry/DLQ, cloud logs and deployed smoke; emulator not pass.|PARTIAL|limits01 native image and ddb03 conditional pages | Real hosted source and callback lifecycle, planner queue, persistence, retry, DLQ and cloud smoke|
 |F25|Approved Terraform plan/apply, second plan no unintended drift, inventory and destroy procedure; cleanup verified when authorized.|PARTIAL|Terraform validation | Reviewed private plan, approval, drift and cleanup evidence|
 |F26|Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy.|PARTIAL|unit18 promotion rollback fixture | Protected hosted CI/OIDC exchange, authenticated deployment smoke and frontend rollback|
-|F27|Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes.|PARTIAL|unit18, browser25, guard01 | Broader property and accessibility suite, provider and device regression|
-|F28|Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects.|PARTIAL|Local audit and DLQ alarm configuration | Source freshness and latency alarms, end-to-end trace and replay|
-|F29|Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide.|PARTIAL|Guide, demo steps, prior progress and decision records | Clean checkout reproduction, licensing, independent signed-out review and release docs|
+|F27|Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes.|PARTIAL|unit18, browser25, guard01 | 48 generated route cases, CAP permutations, public grid browser and six viewport checks passed locally. Hosted provider and physical device regression remain|
+|F28|Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects.|PARTIAL|Local audit and DLQ alarm configuration | dlq36 replay and channel37 source correlation tested locally. Hosted traces, freshness and latency alarms pending|
+|F29|Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide.|PARTIAL|Guide, demo steps, prior progress and decision records | phone41 offline clone built with 62 passing and two private skips. Independent signed-out setup, final release docs and native licensing pending|
 
 ## Historical amendment · channel25
 

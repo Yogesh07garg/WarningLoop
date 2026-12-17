@@ -38,6 +38,8 @@ jobs:
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend audit --audit-level=high
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m tests.public_browser
 
   publish:
     needs: check
