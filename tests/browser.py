@@ -125,6 +125,30 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     backup.get_by_text("Device only", exact=False).wait_for()
     backup.get_by_text("Stop GPS").click()
     backup.get_by_text("fix cleared", exact=False).wait_for()
+    session = backup.context.new_cdp_session(backup)
+
+    def permission(value):
+        session.send(
+            "Browser.setPermission",
+            {
+                "permission": {"name": "geolocation"},
+                "setting": value,
+                "origin": "http://127.0.0.1:18091",
+                "browserContextId": session.send("Target.getTargetInfo")["targetInfo"][
+                    "browserContextId"
+                ],
+            },
+        )
+
+    permission("denied")
+    backup.get_by_text("Allow local GPS check").click()
+    backup.get_by_text("Location denied or unavailable").wait_for()
+    permission("granted")
+    backup.get_by_text("Allow local GPS check").click()
+    backup.get_by_text("Device only", exact=False).wait_for()
+    permission("denied")
+    backup.get_by_text("Location denied or unavailable").wait_for()
+    print("Desktop permission denial and revocation cleared the emulated fix")
     backup.get_by_text("Mark unavailable").click()
     c.get_by_text("Volunteer 02 / Unavailable").wait_for()
     c.get_by_text("Approve exercise").wait_for()

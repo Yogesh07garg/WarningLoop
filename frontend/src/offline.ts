@@ -1,3 +1,4 @@
+import { api } from "./identity";
 import { openDB } from "idb";
 const db = openDB("warningloop-drill", 1, {
   upgrade(d) {
@@ -13,10 +14,18 @@ export type Op = {
   id: string;
   conflict?: string;
 };
-export const snapshot = async (role: string) =>
-  (await db).get("snapshots", role);
+export const purge = async (role: string) =>
+  (await db).delete("snapshots", role);
+export async function snapshot(role: string) {
+  const record = await (await db).get("snapshots", role);
+  if (!record?.savedAt || Date.now() - record.savedAt > 7 * 86400000) {
+    await purge(role);
+    return;
+  }
+  return record.value;
+}
 export const save = async (role: string, r: unknown) =>
-  (await db).put("snapshots", r, role);
+  (await db).put("snapshots", { value: r, savedAt: Date.now() }, role);
 export const queue = async (op: Op) => (await db).add("queue", op);
 export const discard = async (key: IDBValidKey) =>
   (await db).delete("queue", key);
@@ -34,7 +43,7 @@ export async function sync(role: string, token: string) {
   return navigator.locks.request("warningloop-" + role, async () => {
     for (const { key, op } of await pending(role)) {
       if (op.conflict) break;
-      const res = await fetch("/api/v1/drills/current/" + op.action, {
+      const res = await fetch(api + "drills/current/" + op.action, {
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,
@@ -54,7 +63,9 @@ export async function sync(role: string, token: string) {
         await (await db).put("queue", { ...op, conflict: reason }, key);
         break;
       }
-      throw Error("Sync pending · " + res.status);
+      throw Object.assign(Error("Sync pending · " + res.status), {
+        status: res.status,
+      });
     }
   });
 }

@@ -125,8 +125,43 @@ export function GPS() {
       set(false);
       show("Stopped · fix cleared");
     };
+    let observed = 0;
+    const age = setInterval(() => {
+      if (live && observed && Date.now() - observed > 30000) {
+        stop();
+        show("Stale fix · location cleared after 30 seconds");
+      }
+    }, 1000);
+    let permission: PermissionStatus | undefined;
+    const revoke = () => {
+      if (live && permission?.state === "denied") {
+        stop();
+        show("Location denied or unavailable");
+      }
+    };
+    navigator.permissions
+      ?.query({ name: "geolocation" })
+      .then((status) => {
+        if (live) {
+          permission = status;
+          permission.addEventListener("change", revoke);
+          revoke();
+        }
+      })
+      .catch(() => {
+        /* watchPosition still reports permission errors */
+      });
     const watch = navigator.geolocation.watchPosition(
       (p) => {
+        observed = p.timestamp;
+        if (
+          Date.now() - observed > 30000 ||
+          !Number.isFinite(p.coords.accuracy)
+        ) {
+          stop();
+          show("Stale or inaccurate fix cleared");
+          return;
+        }
         if (live)
           show(
             "Device only · accuracy ±" +
@@ -146,6 +181,8 @@ export function GPS() {
     document.addEventListener("visibilitychange", stop);
     return () => {
       live = false;
+      clearInterval(age);
+      permission?.removeEventListener("change", revoke);
       navigator.geolocation.clearWatch(watch);
       document.removeEventListener("visibilitychange", stop);
     };
@@ -179,6 +216,8 @@ type Alert = {
     language: string;
     event: string;
     severity: string;
+    effective: string;
+    onset: string;
     expires: string;
     description: string;
     instruction: string;
@@ -188,6 +227,11 @@ type Alert = {
 export function Source({ token }: { token: string }) {
   const [status, set] = useState("No feed checked in this view"),
     [records, update] = useState<Alert[]>([]);
+  const [now, tick] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => tick(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
   async function check() {
     set("Checking SACHET…");
     try {
@@ -203,6 +247,7 @@ export function Source({ token }: { token: string }) {
           " · attempted " +
           new Date(data.attempt * 1000).toLocaleString(),
       );
+      tick(Date.now());
       update(data.history.reverse());
     } catch {
       set("Source unavailable · previous records may be stale");
@@ -217,7 +262,11 @@ export function Source({ token }: { token: string }) {
       {records.map((a) => (
         <details key={a.identifier + a.sent}>
           <summary>
-            {a.info[0]?.event || "CAP"} · {a.state} · {a.sent}
+            {a.info[0]?.event || "CAP"} ·{" "}
+            {a.info.some((v) => Date.parse(v.expires) <= now)
+              ? "Expired / verify revision"
+              : a.state}{" "}
+            · {a.sent}
           </summary>
           <a href={a.source}>Original CAP</a>
           {a.info.map((v, i) => (
@@ -233,7 +282,10 @@ export function Source({ token }: { token: string }) {
                   ? "Geographic match unavailable"
                   : v.matched + " synthetic points inside geometry"}
               </p>
-              <p>Expires {v.expires || "unknown"}</p>
+              <p>
+                Effective {v.effective || a.sent} · Onset{" "}
+                {v.onset || "unavailable"} · Expires {v.expires || "unknown"}
+              </p>
               <p>{v.description}</p>
               <p>{v.instruction || "Instructions unavailable"}</p>
             </section>

@@ -1,6 +1,6 @@
 import {readdirSync,writeFileSync} from "node:fs"
 import {createHash} from "node:crypto"
-const files=["/",...readdirSync("dist/assets").map(name=>"/assets/"+name)]
+const files=["/","/site.webmanifest","/icon.svg",...readdirSync("dist/assets").map(name=>"/assets/"+name)]
 const version="warningloop-"+createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0,16)
 writeFileSync("dist/sw.js",`
 const version=${JSON.stringify(version)}, files=${JSON.stringify(files)}

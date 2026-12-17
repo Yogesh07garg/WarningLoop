@@ -1,6 +1,14 @@
 import { Evidence } from "./Evidence";
 import { GPS, Roads, Source } from "./Tools";
-import { queue, save, snapshot, sync, pending, discard } from "./offline";
+import {
+  purge,
+  queue,
+  save,
+  snapshot,
+  sync,
+  pending,
+  discard,
+} from "./offline";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -47,7 +55,7 @@ type State = {
   }[];
   seed: number;
 };
-const api = "/api/v1/";
+import { api, callback, hosted, signIn, signOut } from "./identity";
 const label = (id: number) => "H-" + String(id + 1).padStart(3, "0");
 const time = (seconds: number) =>
   String(18 + Math.floor(seconds / 3600)).padStart(2, "0") +
@@ -58,7 +66,10 @@ const baseWarning =
 async function request(path: string, options: RequestInit) {
   const res = await fetch(api + path, options);
   const body = await res.json();
-  if (!res.ok) throw Error(body.message || "Request failed");
+  if (!res.ok)
+    throw Object.assign(Error(body.message || "Request failed"), {
+      status: res.status,
+    });
   return body;
 }
 function App() {
@@ -66,6 +77,14 @@ function App() {
       sessionStorage.getItem("drillToken") || "",
     ),
     [error, setError] = useState("");
+  useEffect(() => {
+    if (hosted)
+      callback()
+        .then((t) => {
+          if (t) setToken(t);
+        })
+        .catch((e) => setError(String(e)));
+  }, []);
   async function enter(role: string) {
     try {
       const auth = (
@@ -92,9 +111,20 @@ function App() {
           <button
             onClick={() => {
               window.speechSynthesis?.cancel();
+              void purge(sessionStorage.getItem("drillRole") || "");
+              if (!hosted)
+                void fetch(api + "logout", {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + token },
+                }).catch(() =>
+                  setError(
+                    "Offline sign-out · remote session expires automatically",
+                  ),
+                );
               sessionStorage.removeItem("drillToken");
               sessionStorage.removeItem("drillRole");
               setToken("");
+              if (hosted) signOut();
             }}
           >
             Exit role
@@ -107,18 +137,28 @@ function App() {
           <small>NORTHERN INDIA / WINTER EXERCISE</small>
           <h1>Cold-wave outreach</h1>
           <p>
-            Choose a local practice role. Open another tab to follow the same
-            drill. All households are synthetic. No messages or volunteers will
-            be sent.
+            {hosted
+              ? "Hosted practice · grid routing only. Official preview and external delivery are unavailable."
+              : "Choose a local practice role. Open another tab to follow the same drill."}{" "}
+            All households are synthetic. No messages or volunteers will be
+            sent.
           </p>
           <div className="flex gap-3 flex-wrap">
-            {["coordinator", "household", "volunteer", "backup"].map(
-              (role, i) => (
-                <button key={role} onClick={() => enter(role)}>
-                  {[<RadioTower />, <Home />, <Footprints />][i]}
-                  {role === "backup" ? "Volunteer 02" : role}
-                </button>
-              ),
+            {hosted ? (
+              <button
+                onClick={() => signIn().catch((e) => setError(String(e)))}
+              >
+                Sign in for the hosted drill
+              </button>
+            ) : (
+              ["coordinator", "household", "volunteer", "backup"].map(
+                (role, i) => (
+                  <button key={role} onClick={() => enter(role)}>
+                    {[<RadioTower />, <Home />, <Footprints />][i]}
+                    {role === "backup" ? "Volunteer 02" : role}
+                  </button>
+                ),
+              )
             )}
           </div>
           <p role="alert">{error}</p>
@@ -155,6 +195,7 @@ function Dashboard({ token }: { token: string }) {
       if (!navigator.onLine) throw Error("Disconnected");
       await sync(role, token);
       const r = await request("inbox", { headers });
+      if (sessionStorage.getItem("drillToken") !== token) return;
       if (r.version > latest.current) {
         apply(r);
         await save(role, r);
@@ -162,6 +203,21 @@ function Dashboard({ token }: { token: string }) {
       list(await pending(role));
       setError("");
     } catch (e) {
+      if (
+        e instanceof Error &&
+        "status" in e &&
+        (e.status === 401 || e.status === 403)
+      ) {
+        setState(undefined);
+        latest.current = 0;
+        await purge(role);
+        setError(
+          "Access unavailable. " +
+            e.message +
+            " · Exit this role and sign in again.",
+        );
+        return;
+      }
       setError(
         "Offline or session expired · cached drill may be stale · " + String(e),
       );
@@ -232,13 +288,16 @@ function Dashboard({ token }: { token: string }) {
     : s?.roads
       ? baseWarning.replace("Lucknow", "Delhi")
       : baseWarning;
-  if (!s) return <main>{error || "Opening drill…"}</main>;
+  if (!s)
+    return (
+      <main role={error ? "alert" : "status"}>{error || "Opening drill…"}</main>
+    );
   const rows = s.rows,
     h = rows[0],
     ack = rows.filter((r) => r.ack).length,
     help = rows.filter((r) => r.help.length).length;
   return (
-    <main>
+    <main className={s.role === "coordinator" ? "console" : "personal"}>
       <small>
         {s.role} / {time(s.clock)} IST · DRILL CLOCK
       </small>
@@ -249,14 +308,17 @@ function Dashboard({ token }: { token: string }) {
           {s.roads ? "Central Delhi" : "Lucknow, Uttar Pradesh"} · Synthetic
           scenario · Outreach by 20:00 IST
         </div>
+        <aside>
+          <strong>{Math.max(0, Math.ceil((7200 - s.clock) / 60))} min</strong>{" "}
+          until cutoff
+        </aside>
       </div>
       <p>
-        Receipt does not establish safety. Weather observations, official
-        instructions and verified shelter information are unavailable in this
-        drill.
+        Receipt does not establish safety. No verified shelter, weather
+        observations or official instructions in this drill.
       </p>
       <p role="alert">{error}</p>
-      <div role="status">{notice}</div>
+      <div role="status">{busy ? "Saving drill action…" : notice}</div>
       {items.map(({ key, op }) => (
         <article key={String(key)}>
           Pending · {op.action} · {JSON.parse(op.body).category} · revision{" "}
@@ -308,7 +370,7 @@ function Dashboard({ token }: { token: string }) {
             )}
             <p lang={hindi ? "hi" : "en"}>{warning}</p>
             {"speechSynthesis" in window && (
-              <div className="flex flex-wrap gap-2">
+              <div className="audio flex flex-wrap gap-2">
                 <button
                   onClick={() => {
                     speechSynthesis.cancel();
@@ -331,7 +393,9 @@ function Dashboard({ token }: { token: string }) {
             {h.ack ? (
               <strong>Receipt confirmed</strong>
             ) : (
-              <button onClick={() => send("ack")}>Confirm receipt</button>
+              <button className="primary" onClick={() => send("ack")}>
+                Confirm receipt
+              </button>
             )}
             <h2>Request assistance</h2>
             <div className="flex flex-wrap gap-3">
@@ -345,7 +409,10 @@ function Dashboard({ token }: { token: string }) {
                 ))}
               </select>
               {!h.help.includes(category) && (
-                <button onClick={() => send("help", 0, category)}>
+                <button
+                  className="primary"
+                  onClick={() => send("help", 0, category)}
+                >
                   Request help
                 </button>
               )}
@@ -357,20 +424,31 @@ function Dashboard({ token }: { token: string }) {
           <>
             {s.role === "coordinator" ? (
               <>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="counts grid grid-cols-2 md:grid-cols-4 gap-3">
                   {["Households", "Received", "Unconfirmed", "Need help"].map(
                     (k, i) => (
                       <article key={k}>
                         {k}
-                        <h1>
+                        <strong>
                           {[rows.length, ack, rows.length - ack, help][i]}
-                        </h1>
+                        </strong>
                       </article>
                     ),
                   )}
                 </div>
-                <article>
+                <article className="controls">
                   <h2>Outreach controls</h2>
+                  <div className="coverage">
+                    <span>
+                      Receipt coverage · {Math.round((ack / rows.length) * 100)}
+                      %
+                    </span>
+                    <meter
+                      aria-label="Receipt coverage"
+                      value={ack}
+                      max={rows.length}
+                    />
+                  </div>
                   {s.backup ? (
                     <p>
                       Volunteer 02 /{" "}
@@ -387,25 +465,31 @@ function Dashboard({ token }: { token: string }) {
                     {s.closed ? "closed" : "open"} · Seed {s.seed}
                   </p>
                   <div className="flex gap-2 flex-wrap">
-                    <button
-                      onClick={() =>
-                        confirm(
-                          "Reset current progress for the Delhi road drill?",
-                        ) && send("delhi", 0, "", true)
-                      }
-                    >
-                      Delhi road drill
+                    {!hosted && (
+                      <>
+                        <button
+                          onClick={() =>
+                            confirm(
+                              "Reset current progress for the Delhi road drill?",
+                            ) && send("delhi", 0, "", true)
+                          }
+                        >
+                          Delhi road drill
+                        </button>
+                        <button
+                          onClick={() =>
+                            confirm(
+                              "Replace current drill with 1,000 synthetic Delhi households?",
+                            ) && send("large", 0, "", true)
+                          }
+                        >
+                          Delhi / 1,000 households
+                        </button>
+                      </>
+                    )}
+                    <button className="primary" onClick={() => send("plan")}>
+                      Build proposal
                     </button>
-                    <button
-                      onClick={() =>
-                        confirm(
-                          "Replace current drill with 1,000 synthetic Delhi households?",
-                        ) && send("large", 0, "", true)
-                      }
-                    >
-                      Delhi / 1,000 households
-                    </button>
-                    <button onClick={() => send("plan")}>Build proposal</button>
                     <button onClick={() => send("closure")}>
                       {s.closed ? "Reopen" : "Close"}{" "}
                       {s.roads ? "road segment" : "link 0–1"}
@@ -436,6 +520,29 @@ function Dashboard({ token }: { token: string }) {
               </article>
             )}
             <article>
+              {(s.role === "volunteer" || s.role === "backup") && h && (
+                <>
+                  <h2 className="next">Next · {label(h.id)}</h2>
+                  <p>{h.help.join(", ") || "Receipt follow-up"}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {s.started == null ? (
+                      <button
+                        disabled={!!error}
+                        onClick={() => send("start", h.id)}
+                      >
+                        Start visit
+                      </button>
+                    ) : (
+                      <strong>In progress</strong>
+                    )}
+                    {["Reached", "Unreached"].map((a) => (
+                      <button key={a} onClick={() => send(a, h.id)}>
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <h2>{s.approved ? "Approved exercise" : "Route review"}</h2>
               <p>
                 {s.roads
@@ -480,7 +587,7 @@ function Dashboard({ token }: { token: string }) {
               {!s.route.length
                 ? "No current stops. Check availability and deadlines."
                 : s.route.map((l) => (
-                    <p key={l.id}>
+                    <p className="leg" key={l.id}>
                       <strong>
                         V{(l.worker ?? 0) + 1} / {label(l.id)} · finish{" "}
                         {time(l.finish)}
@@ -499,32 +606,9 @@ function Dashboard({ token }: { token: string }) {
                   Approve exercise
                 </button>
               )}
-              {(s.role === "volunteer" || s.role === "backup") && h && (
-                <>
-                  <h2>Next · {label(h.id)}</h2>
-                  <p>{h.help.join(", ") || "Receipt follow-up"}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {s.started == null ? (
-                      <button
-                        disabled={!!error}
-                        onClick={() => send("start", h.id)}
-                      >
-                        Start visit
-                      </button>
-                    ) : (
-                      <strong>In progress</strong>
-                    )}
-                    {["Reached", "Unreached"].map((a) => (
-                      <button key={a} onClick={() => send(a, h.id)}>
-                        {a}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
             </article>
             {s.role === "coordinator" && (
-              <article>
+              <article className="queue">
                 <h2>Outreach queue</h2>
                 <select
                   aria-label="Filter households"
@@ -535,6 +619,11 @@ function Dashboard({ token }: { token: string }) {
                   <option>All</option>
                   <option>Help</option>
                 </select>
+                {!rows.some(
+                  (r) =>
+                    filter === "All" ||
+                    (filter === "Help" ? r.help.length : r.pending),
+                ) && <p>No households match this filter.</p>}
                 {rows
                   .filter(
                     (r) =>
@@ -573,13 +662,15 @@ function Dashboard({ token }: { token: string }) {
           </>
         )}
       </fieldset>
-      {s.role === "coordinator" && (
+      {!hosted && s.role === "coordinator" && (
         <>
           <Source token={token} />
           <Evidence token={token} />
         </>
       )}
-      {(s.role === "volunteer" || s.role === "backup") && <GPS />}
+      {(s.role === "volunteer" || s.role === "backup") && (
+        <GPS key={h?.id ?? "inactive"} />
+      )}
     </main>
   );
 }
