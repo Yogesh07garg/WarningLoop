@@ -14,7 +14,7 @@ Student verification is participant-confirmed complete. No repeat verification r
 2. Check GitHub administrator access, required checks on main and two independently approved deployment environments. Keep the candidate private.
 3. Perform the Motorola procedure below. Record the exact OS, browser, build and failing steps.
 4. A fluent EN/HI reviewer should read and listen to both transcripts independently, repeat the place, time, numeric values and each negation, flag pronunciation changes and sign or reject the exact build. An emergency outreach coordinator experienced in cold-weather welfare visits should assess winter-v1 separately. Score the same unacknowledged case with heating missing versus limited (+20), mobility limited (+40), urgent cutoff at exactly 30 min (+20), then acknowledged with outstanding help (+100). Base 10. Unknowns contribute zero and require review. Deadlines are synthetic inputs. Record unsafe orderings, exclusions, corrections and dated sign-off. No implied participant qualification.
-6. After hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
+5. After hosted acceptance and release permission, record the [165-second script](SUBMISSION.md), check the repository and video signed out, verify captions, credits and duration, then request explicit submission authorization.
 
 ## Private Android rehearsal
 
@@ -27,7 +27,7 @@ For the offline step, queue two distinct requests before reloading. Verify both 
 3. Inspect the phone tab from Chrome. Confirm window.isSecureContext and navigator.serviceWorker.controller after one reload. Check install or Add to Home screen if offered. No installation claim until observed.
 4. Open household. Check the drill badge and transcript in both languages, listen, pause, resume and stop. Disconnect forwarding or unplug USB, then submit one request, reload and reopen. Confirm the pending badge and no server success. Reconnect USB, restore forwarding, re-enter the same role if needed and verify one operation. Repeat with a coordinator change while disconnected. Require a retained conflict and deliberate resolution.
 5. Approve a synthetic route from desktop. In volunteer view deny GPS, then allow it in site settings. Verify visible accuracy, observation time and stop. Revoke permission while active and background the tab. Verify no continued collection. Test offline contact reporting. Do not log coordinates.
-6. Only after channel approval and protected callback deployment, confirm a real drill message on each channel. Press a request button and acknowledgement separately. Verify the assistance remains open. Record only channel, time and redacted result.
+6. While offline queue a contact for an approved stop. On desktop revoke or replace the assignment before reconnecting. Expect conflict and no stale completion. Verify no additional contact after retry. If the build cannot revoke, record U. End forwarding and revoke USB debugging authorization.
 7. Remove forwarding, disable USB debugging and revoke the PC authorization. Clear site data only after pending work is reconciled.
 
 ## Local inbound validation
