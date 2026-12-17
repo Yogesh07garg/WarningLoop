@@ -65,7 +65,8 @@ def connect():
  CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,provider TEXT,recipient TEXT,revision INTEGER,expires INTEGER,state TEXT,claimed INTEGER,external TEXT);
  CREATE TABLE IF NOT EXISTS alert_epoch(id INTEGER PRIMARY KEY,revision INTEGER);
  CREATE TABLE IF NOT EXISTS reply_actions(token TEXT PRIMARY KEY REFERENCES bindings(token) ON DELETE CASCADE, action TEXT);
- PRAGMA user_version=4;
+ CREATE TABLE IF NOT EXISTS pending_status(recipient TEXT, external TEXT, status TEXT, expires INTEGER, PRIMARY KEY(recipient,external,status));
+ PRAGMA user_version=5;
  PRAGMA foreign_keys=ON;
  """)
     c.execute("INSERT OR IGNORE INTO drill VALUES(1,1,?)", (json.dumps(seed()),))
@@ -438,20 +439,31 @@ async def webhook(provider: Literal["telegram", "whatsapp"], request: Request):
     )
     try:
         receipt = verify(provider, secret, signature, bytes(raw))
-    except (ValueError, KeyError, TypeError, IndexError) as exc:
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
         raise HTTPException(403, "Invalid reply") from exc
 
     def commit():
         with closing(connect()) as c, c:
             c.execute("BEGIN IMMEDIATE")
-            try:
-                return {
-                    "outcome": reconcile(c, receipt)
-                    if isinstance(receipt, DeliveryStatus)
-                    else redeem(c, receipt)
-                }
-            except (AttributeError, ValueError) as exc:
-                raise HTTPException(409, "Invalid or stale binding") from exc
+            events = receipt if isinstance(receipt, list) else [receipt]
+            outcomes = []
+            for event in events:
+                c.execute("SAVEPOINT callback")
+                try:
+                    outcomes.append(
+                        reconcile(c, event)
+                        if isinstance(event, DeliveryStatus)
+                        else redeem(c, event)
+                    )
+                except (AttributeError, ValueError) as exc:
+                    c.execute("ROLLBACK TO callback")
+                    if len(events) == 1:
+                        raise HTTPException(409, "Invalid or stale binding") from exc
+                    outcomes.append("rejected")
+                c.execute("RELEASE callback")
+            return (
+                {"outcome": outcomes[0]} if len(events) == 1 else {"outcomes": outcomes}
+            )
 
     return await run_in_threadpool(commit)
 

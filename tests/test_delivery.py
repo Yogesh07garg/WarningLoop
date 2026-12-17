@@ -149,3 +149,57 @@ def test_retry_bound(tmp_path, monkeypatch, failure, expected):
             == "UNKNOWN"
         )
         assert len(attempts) == expected
+
+
+def test_status_during_send(tmp_path, monkeypatch):
+    import hmac
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(main, "db", str(tmp_path / "race.db"))
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "fixture")
+    until = int(time.time()) + 600
+    dest = Destination("whatsapp", "123", "test", until, "555", "v1.0", until)
+
+    def early(request):
+        statuses = [
+            {"recipient_id": r, "id": "mid", "status": s}
+            for r, s in [
+                ("999", "read"),
+                ("123", "delivered"),
+                ("123", "sent"),
+                ("123", "delivered"),
+            ]
+        ]
+        raw = json.dumps(
+            {
+                "entry": [
+                    {"changes": [{"value": {"statuses": group}}]}
+                    for group in [statuses[:2], statuses[2:]]
+                ]
+            }
+        ).encode()
+        headers = {
+            "x-hub-signature-256": "sha256="
+            + hmac.digest(b"fixture", raw, "sha256").hex()
+        }
+        response = TestClient(main.app).post(
+            "/api/v1/webhooks/whatsapp", content=raw, headers=headers
+        )
+        assert response.json() == {
+            "outcomes": ["rejected", "pending", "pending", "pending"]
+        }
+        return httpx.Response(200, json={"messages": [{"id": "mid"}]})
+
+    with closing(main.connect()) as c:
+        key = enqueue(c, dest, 1, approved=True)
+        assert (
+            deliver_once(
+                c, key, dest, authorized=True, transport=httpx.MockTransport(early)
+            )
+            == "SENT_TO_PROVIDER"
+        )
+        assert c.execute("SELECT state FROM outbox").fetchone() == ("DELIVERED",)
+        assert not c.execute("SELECT * FROM pending_status").fetchall()
+        assert not json.loads(c.execute("SELECT body FROM drill").fetchone()[0])[
+            "rows"
+        ][0]["ack"]

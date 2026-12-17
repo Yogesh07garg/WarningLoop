@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .providers import bind, digest
+from .providers import bind, digest, DeliveryStatus, reconcile
 
 
 @dataclass(frozen=True, repr=False)
@@ -161,4 +161,16 @@ def deliver_once(c, key, dest, *, authorized=False, transport=None):
             "UPDATE outbox SET state=?,external=? WHERE id=? AND state='SENDING'",
             (status, digest(str(external)) if external else None, key),
         )
+        if dest.provider == "whatsapp" and external and status == "SENT_TO_PROVIDER":
+            pair = (digest(dest.recipient), digest(str(external)))
+            c.execute("DELETE FROM pending_status WHERE expires<=unixepoch()")
+            pending = c.execute(
+                "SELECT status FROM pending_status WHERE recipient=? AND external=?",
+                pair,
+            ).fetchall()
+            for (update,) in pending:
+                reconcile(c, DeliveryStatus(dest.recipient, str(external), update))
+            c.execute(
+                "DELETE FROM pending_status WHERE recipient=? AND external=?", pair
+            )
     return status

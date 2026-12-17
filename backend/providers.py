@@ -27,9 +27,6 @@ def reconcile(c, event):
         "SELECT id,state FROM outbox WHERE provider='whatsapp' AND recipient=? AND external=?",
         (digest(event.recipient), digest(event.message_id)),
     ).fetchone()
-    if not row:
-        raise ValueError("Unrecognized delivery")
-    key, state = row
     if event.status in ("delivered", "read"):
         new = "DELIVERED"
     elif event.status == "failed":
@@ -38,6 +35,20 @@ def reconcile(c, event):
         new = "SENT_TO_PROVIDER"
     else:
         raise ValueError("Unknown status")
+    if not row:
+        recipient = digest(event.recipient)
+        c.execute("DELETE FROM pending_status WHERE expires<=unixepoch()")
+        if not c.execute(
+            "SELECT 1 FROM outbox WHERE provider='whatsapp' AND recipient=? AND state='SENDING'",
+            (recipient,),
+        ).fetchone():
+            raise ValueError("Unrecognized delivery")
+        c.execute(
+            "INSERT OR IGNORE INTO pending_status VALUES(?,?,?,unixepoch()+300)",
+            (recipient, digest(event.message_id), event.status),
+        )
+        return "pending"
+    key, state = row
     if (
         state == new
         or state == "DELIVERED"
@@ -104,13 +115,31 @@ def verify(provider, secret, signature, raw):
             raise ValueError("Private reply required")
         return Receipt(provider, str(q["from"]["id"]), q["data"])
     if provider == "whatsapp":
-        (entry,) = data["entry"]
-        (change,) = entry["changes"]
-        if "statuses" in change["value"]:
-            (event,) = change["value"]["statuses"]
-            return DeliveryStatus(event["recipient_id"], event["id"], event["status"])
-        (msg,) = change["value"]["messages"]
-        return Receipt(provider, msg["from"], msg["interactive"]["button_reply"]["id"])
+        events: list[Receipt | DeliveryStatus] = []
+        for entry in data["entry"]:
+            for change in entry["changes"]:
+                value = change["value"]
+                for event in value.get("statuses", []):
+                    events.append(
+                        DeliveryStatus(
+                            event["recipient_id"], event["id"], event["status"]
+                        )
+                    )
+                for msg in value.get("messages", []):
+                    button = msg.get("interactive", {}).get("button_reply")
+                    if button:
+                        events.append(Receipt(provider, msg["from"], button["id"]))
+        if (
+            not events
+            or len(events) > 128
+            or any(
+                not isinstance(v, str) or not v
+                for e in events
+                for v in vars(e).values()
+            )
+        ):
+            raise ValueError("Invalid batch")
+        return events[0] if len(events) == 1 else events
     raise ValueError("Unknown provider")
 
 
