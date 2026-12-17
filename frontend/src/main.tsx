@@ -209,7 +209,7 @@ function App() {
           <h1>Cold-wave outreach</h1>
           <p>
             {hosted
-              ? "Hosted practice · grid routing only. Official preview and external delivery are unavailable."
+              ? "Hosted practice · Delhi routing requires the verified road asset. Official preview and external delivery are unavailable."
               : "Choose a local practice role. Open another tab to follow the same drill."}{" "}
             All households are synthetic. No messages or volunteers will be
             sent.

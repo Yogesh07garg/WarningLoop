@@ -1,4 +1,6 @@
 # Acceptance ledger
+
+Current criterion decisions in [CLOSURE.md](CLOSURE.md). Historical checkpoints below retain earlier counts.
 Each row is a task. Until linked to a run, source, environment, timestamp, command, commit, evidence and actual result are pending. Next action is implementation then integrated verification against the listed expectation. See BLOCKERS for dependencies.
 
 |ID|Expected result and next test|Scope|Status|
@@ -7,10 +9,10 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F02 | Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning. | Mandatory | PARTIAL (unit12) |
 | F03 | Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate. | Mandatory | PARTIAL (browser19, unit12) |
 | F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (unit07) |
-| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PARTIAL (mumbai03, unit15) |
+| F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PASS (guard01, unit18, browser25, limits02) |
 | F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads02) |
 | F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (mumbai03, browser22) |
-| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (unit15, browser22) |
+| F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PASS (unit18, browser25) |
 | F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser13) |
 | F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (browser19) |
 | F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (browser13) |

@@ -9,8 +9,12 @@ function validate() {
     !login ||
     !client ||
     !origin ||
-    !login.startsWith("https://") ||
-    !origin.startsWith("https://") ||
+    !/^https:\/\/[a-z0-9-]+\.auth\.ap-south-1\.amazoncognito\.com$/.test(
+      login,
+    ) ||
+    !/^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com$/.test(
+      origin,
+    ) ||
     location.protocol !== "https:"
   )
     throw Error("Incomplete hosted login configuration");

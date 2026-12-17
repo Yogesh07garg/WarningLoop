@@ -99,3 +99,11 @@ mumbai02. Delhi seed 17. CP budget excludes candidate generation and validation.
 |500|priority|0|9600|49949|1.45|1.07|153.1|
 |500|solver|1|9600|47501|4.48|3.31|189.0|
 |500|solver|0.25|9600|47501|4.08|3.06|189.6|
+
+## Guarded solver / 17 December
+
+Run guard01, Windows Python, commit 9927da9. The full repeat retained all 90 static schedules and 36 dynamic replans with zero independent violations. The incumbent floor uses the same integer objective as greedy scoring. The urgent bonus exceeds the sum of all row scores. The point multiplier exceeds the sum of worker time horizons and maximum change penalties. Frozen stops are hard constraints. CP-SAT still searches a finite candidate set and may fall back.
+
+The Delhi 1000 difference comes from seed 42. Against priority, the solver chose 13 additional 30-point tasks, two fewer 50-point tasks and one fewer 70-point task. Net weighted gain 220, ten extra tasks, three more unresolved at threshold 50, and 478 additional travel seconds. Both completed all 22 urgent tasks. Seeds 17 and 91 tied on weight and high-unresolved count. Preserving the original objective leaves the unfavorable threshold result visible. The slowest dynamic run was 25.416 s on Windows, seed 17 with penalty 240. It exceeds the 25 s API timeout and requires a separate worker or tighter compute controls.
+
+Run limits02 used tests/container_trial.py via stdin in three fresh network-disabled amd64 containers, 1 GiB with swap disabled, 0.58 CPU and a 25 s process alarm. Delhi 1000, 12 workers, one-second CP selection. Elapsed times 18.455, 17.604 and 18.058 s. Peak resident memory 225560, 225996 and 226692 KiB. No urgent misses. Forward rows took 12.43 to 12.83 s. Timing includes Python module imports after the alarm and excludes container launch and AWS I/O. The CPU setting is a local test choice. No AWS performance guarantee.
