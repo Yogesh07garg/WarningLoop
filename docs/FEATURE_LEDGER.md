@@ -11,25 +11,25 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads01/source01) |
 | F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (roads01/source01) |
 | F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PARTIAL (roads01/source01) |
-| F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | UNVERIFIED |
-| F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | UNVERIFIED |
-| F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | UNVERIFIED |
+| F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser05/infra01) |
+| F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (browser05/infra01) |
+| F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (browser05/infra01) |
 | F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | UNVERIFIED |
 | F13 | Optional: actual compliant SMS send and acknowledgement if supported, cost and consent evidence; otherwise optional not built. | Optional | OPTIONAL_NOT_BUILT |
 | F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Mandatory | UNVERIFIED |
 | F15 | Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original. | Mandatory | UNVERIFIED |
-| F16 | Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review. | Mandatory | PARTIAL (local01) |
+| F16 | Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review. | Mandatory | PARTIAL (browser05/infra01) |
 | F17 | Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution. | Mandatory | UNVERIFIED |
 | F18 | Reproducible seed, hundreds of synthetic households, clock/events/reset, no real sends by default. | Mandatory | PARTIAL (local01) |
-| F19 | Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured. | Mandatory | UNVERIFIED |
+| F19 | Lost ack after commit, duplicate event, worker kill, queue retry, network loss and stale plan; invariants and recovery measured. | Mandatory | PARTIAL (browser05/infra01) |
 | F20 | Same scenarios and all seeds across baselines; raw metrics, independent validator, runtime/churn tradeoffs and limitations. | Mandatory | PARTIAL (roads01/source01) |
 | F21 | Real deployed OIDC login; role/object isolation, expired/tampered token, unauthorized mutation and read denied. | Mandatory | PARTIAL (local01) |
 | F22 | Consent revoke, retention/delete, no secrets/PII in logs or public bundle, encryption configuration verified. | Mandatory | UNVERIFIED |
-| F23 | Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls. | Mandatory | PARTIAL (local01) |
+| F23 | Household/volunteer/coordinator full journeys, 360/1440px, keyboard, accessibility, loading/error/offline, no dead controls. | Mandatory | PARTIAL (browser05/infra01) |
 | F24 | Actual AWS source-to-queue-to-store-to-client workflow, retry/DLQ, cloud logs and deployed smoke; emulator not pass. | Mandatory | UNVERIFIED |
-| F25 | Approved Terraform plan/apply, second plan no unintended drift, inventory and destroy procedure; cleanup verified when authorized. | Mandatory | UNVERIFIED |
-| F26 | Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy. | Mandatory | UNVERIFIED |
-| F27 | Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes. | Mandatory | PARTIAL (local01) |
+| F25 | Approved Terraform plan/apply, second plan no unintended drift, inventory and destroy procedure; cleanup verified when authorized. | Mandatory | PARTIAL (browser05/infra01) |
+| F26 | Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy. | Mandatory | PARTIAL (browser05/infra01) |
+| F27 | Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes. | Mandatory | PARTIAL (browser05/infra01) |
 | F28 | Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects. | Mandatory | UNVERIFIED |
 | F29 | Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide. | Mandatory | PARTIAL (local01) |
 | F30 | Optional: grounded answers with provenance, abstention on unknown, no invented instructions or dispatch. | Optional | OPTIONAL_NOT_BUILT |

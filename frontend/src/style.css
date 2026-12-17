@@ -107,3 +107,11 @@ section div {
   outline: 3px solid #db8000;
   outline-offset: 2px;
 }
+fieldset {
+  min-width: 0;
+}
+article,
+section,
+p {
+  overflow-wrap: anywhere;
+}

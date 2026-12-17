@@ -52,6 +52,61 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified"
     )
+    h.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+    h.wait_for_function("navigator.serviceWorker.controller !== null")
+    h.wait_for_timeout(2400)
+    h.get_by_label("Assistance type").select_option("Heating assistance")
+    h.context.set_offline(True)
+    h.get_by_text("Request help").click()
+    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.reload()
+    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.context.set_offline(False)
+    h.get_by_text("Open requests · Blankets, Heating assistance").wait_for()
+    print("Offline help persisted through reload and synchronized")
+    h.get_by_label("Assistance type").select_option("Other")
+    h.context.set_offline(True)
+    h.get_by_text("Request help").click()
+    h.get_by_text("Pending · help", exact=False).wait_for()
+    c.get_by_text("Heating assistance · Record fulfillment").wait_for()
+    c.get_by_text("Advance 5 min").click()
+    c.get_by_text("Drill updated · advance").wait_for()
+    h.context.set_offline(False)
+    h.get_by_text("Discard conflict").wait_for()
+    h.reload()
+    h.on("dialog", lambda d: d.accept())
+    h.get_by_text("Discard conflict").click()
+    h.get_by_text("Local operation discarded").wait_for()
+    print(
+        "Stale version retained after reconnect and reload. Explicit discard verified."
+    )
+    keys = []
+
+    def lose_once(route):
+        keys.append(route.request.headers["idempotency-key"])
+        if len(keys) == 1:
+            response = route.fetch()
+            assert response.status == 200
+            route.abort()
+        else:
+            route.continue_()
+
+    h.route("**/drills/current/help", lose_once)
+    h.get_by_label("Assistance type").select_option("Other")
+    h.get_by_text("Request help").click()
+    h.get_by_text("Open requests", exact=False).filter(has_text="Other").wait_for()
+    h.get_by_text("Pending", exact=False).wait_for(state="hidden")
+    assert len(keys) == 2 and keys[0] == keys[1]
+    print(
+        "Response dropped after HTTP 200, same idempotency key retried once, queue cleared"
+    )
+    c.set_default_timeout(25000)
+    c.get_by_text("Delhi road drill").click()
+    c.get_by_text("Central Delhi", exact=False).wait_for()
+    c.get_by_text("Build proposal").click()
+    c.get_by_text("Approve exercise").wait_for()
+    c.locator(".leaflet-container").wait_for()
+    print("Delhi route and Leaflet preview loaded")
     browser.close()
     server.should_exit = True
     thread.join(5)

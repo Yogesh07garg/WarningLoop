@@ -1,0 +1,4 @@
+Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified
+Offline help persisted through reload and synchronized
+Stale version retained after reconnect and reload. Explicit discard verified.
+Delhi route and Leaflet preview loaded

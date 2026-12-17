@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+type Pair = [number, number];
+export function Roads({
+  points,
+  lines,
+}: {
+  points: { point?: Pair; id: number }[];
+  lines: Pair[][];
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const key = JSON.stringify([
+    points.map((p) => p.id),
+    lines,
+    points[0]?.point,
+  ]);
+  useEffect(() => {
+    const map = L.map(ref.current!, { attributionControl: false });
+    L.control
+      .attribution({ prefix: false })
+      .addAttribution(
+        '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a>',
+      )
+      .addTo(map);
+    const group = L.featureGroup().addTo(map);
+    points.forEach((p) => {
+      if (p.point)
+        L.circleMarker(p.point, {
+          radius: 5,
+          color: "#9b4800",
+          fillOpacity: 0.8,
+        })
+          .bindTooltip("H-" + String(p.id + 1).padStart(3, "0"))
+          .addTo(group);
+    });
+    lines.forEach((line) =>
+      L.polyline(line, { color: "#064da1" }).addTo(group),
+    );
+    if (group.getBounds().isValid())
+      map.fitBounds(group.getBounds(), { padding: [18, 18], maxZoom: 16 });
+    else map.setView([28.63, 77.21], 13);
+    return () => {
+      map.remove();
+    };
+  }, [key]);
+  return (
+    <>
+      <div
+        aria-label="Synthetic households and proposed paths"
+        ref={ref}
+        style={{ height: 300, background: "#eef3ed" }}
+      />
+      <p>
+        Amber dots · synthetic households. Blue lines · modeled road paths. No
+        background tiles or live traffic.
+      </p>
+    </>
+  );
+}
+export function GPS() {
+  const [active, set] = useState(false),
+    [message, show] = useState("Off · no location shared");
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    const stop = () => {
+      live = false;
+      set(false);
+      show("Stopped · fix cleared");
+    };
+    const watch = navigator.geolocation.watchPosition(
+      (p) => {
+        if (live)
+          show(
+            "Device only · accuracy ±" +
+              Math.ceil(p.coords.accuracy) +
+              " m · observed " +
+              new Date(p.timestamp).toLocaleTimeString(),
+          );
+      },
+      () => {
+        if (live) {
+          set(false);
+          show("Location denied or unavailable");
+        }
+      },
+      { timeout: 12000, maximumAge: 0 },
+    );
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      live = false;
+      navigator.geolocation.clearWatch(watch);
+      document.removeEventListener("visibilitychange", stop);
+    };
+  }, [active]);
+  return (
+    <article>
+      <h2>Foreground GPS check</h2>
+      <p>{message}</p>
+      {navigator.geolocation ? (
+        <button
+          onClick={() => {
+            show(active ? "Stopped · fix cleared" : "Waiting for permission");
+            set(!active);
+          }}
+        >
+          {active ? "Stop GPS" : "Allow local GPS check"}
+        </button>
+      ) : (
+        "GPS unavailable"
+      )}
+    </article>
+  );
+}
+type Alert = {
+  state: string;
+  source: string;
+  sent: string;
+  identifier: string;
+  info: {
+    language: string;
+    event: string;
+    severity: string;
+    expires: string;
+    description: string;
+    instruction: string;
+    areas: { name: string }[];
+  }[];
+};
+export function Source({ token }: { token: string }) {
+  const [status, set] = useState("No feed checked in this view"),
+    [records, update] = useState<Alert[]>([]);
+  async function check() {
+    set("Checking SACHET…");
+    try {
+      const r = await fetch("/api/v1/alerts/import", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!r.ok) throw Error();
+      const { data } = await r.json();
+      set(
+        (data.stale ? "Stale · " : "") +
+          data.status +
+          " · attempted " +
+          new Date(data.attempt * 1000).toLocaleString(),
+      );
+      update(data.history.reverse());
+    } catch {
+      set("Source unavailable · previous records may be stale");
+    }
+  }
+  return (
+    <article>
+      <h2>Official source preview</h2>
+      <p>Read-only · separate from the drill · no delivery</p>
+      <button onClick={check}>Check SACHET</button>
+      <p>{status}</p>
+      {records.map((a) => (
+        <details key={a.identifier + a.sent}>
+          <summary>
+            {a.info[0]?.event || "CAP"} · {a.state} · {a.sent}
+          </summary>
+          <a href={a.source}>Original CAP</a>
+          {a.info.map((v, i) => (
+            <section key={i}>
+              <strong>
+                {v.language} · {v.severity}
+              </strong>
+              <p>
+                {v.areas.map((x) => x.name).join(", ") || "Area unavailable"}
+              </p>
+              <p>Expires {v.expires || "unknown"}</p>
+              <p>{v.description}</p>
+              <p>{v.instruction || "Instructions unavailable"}</p>
+            </section>
+          ))}
+        </details>
+      ))}
+    </article>
+  );
+}

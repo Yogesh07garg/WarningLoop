@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { GPS, Roads, Source } from "./Tools";
+import { queue, save, snapshot, sync, pending, discard } from "./offline";
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Snowflake, RadioTower, Home, Footprints, Volume2 } from "lucide-react";
 import "./style.css";
 type Row = {
   id: number;
   node: number;
+  point?: [number, number];
   ack: boolean;
   help: string[];
   fulfilled: string[];
@@ -16,13 +20,28 @@ type Row = {
 };
 type State = {
   role: string;
+  roads?: boolean;
+  paused?: boolean;
+  started?: number;
+  summary?: {
+    engine: string;
+    unassigned: number[];
+    urgent_unassigned: number[];
+    churn: number[];
+  };
   rows: Row[];
   categories: string[];
   clock: number;
   closed: boolean;
   available: boolean;
   approved: boolean;
-  route: { id: number; path: number[]; finish: number }[];
+  route: {
+    id: number;
+    path: number[];
+    finish: number;
+    geometry?: [number, number][];
+    meters?: number;
+  }[];
   seed: number;
 };
 const api = "/api/v1/";
@@ -31,7 +50,7 @@ const time = (seconds: number) =>
   String(18 + Math.floor(seconds / 3600)).padStart(2, "0") +
   ":" +
   String(Math.floor(seconds / 60) % 60).padStart(2, "0");
-const warning =
+const baseWarning =
   "Synthetic drill. Severe cold wave in Lucknow. Confirm receipt or request assistance. No emergency services will be sent.";
 async function request(path: string, options: RequestInit) {
   const res = await fetch(api + path, options);
@@ -40,18 +59,21 @@ async function request(path: string, options: RequestInit) {
   return body;
 }
 function App() {
-  const [token, setToken] = useState(""),
+  const [token, setToken] = useState(
+      sessionStorage.getItem("drillToken") || "",
+    ),
     [error, setError] = useState("");
   async function enter(role: string) {
     try {
-      setToken(
-        (
-          await request("local/" + role, {
-            method: "POST",
-            headers: { "X-Drill": "synthetic" },
-          })
-        ).data,
-      );
+      const auth = (
+        await request("local/" + role, {
+          method: "POST",
+          headers: { "X-Drill": "synthetic" },
+        })
+      ).data;
+      sessionStorage.setItem("drillToken", auth);
+      sessionStorage.setItem("drillRole", role);
+      setToken(auth);
     } catch (e) {
       setError(String(e));
     }
@@ -66,7 +88,9 @@ function App() {
         {token && (
           <button
             onClick={() => {
-              speechSynthesis.cancel();
+              window.speechSynthesis?.cancel();
+              sessionStorage.removeItem("drillToken");
+              sessionStorage.removeItem("drillRole");
               setToken("");
             }}
           >
@@ -109,30 +133,50 @@ function Dashboard({ token }: { token: string }) {
     [category, setCategory] = useState("Blankets"),
     [busy, setBusy] = useState(false);
   const headers = { Authorization: "Bearer " + token };
-  useEffect(() => {
-    let current = true,
-      latest = 0;
-    async function poll() {
-      try {
-        const r = await request("inbox", { headers });
-        if (current && r.version >= latest) {
-          latest = r.version;
-          setState(r.data);
-          setVersion(latest);
-          setError("");
-        }
-      } catch (e) {
-        if (current)
-          setError(
-            "Offline or session expired. Display may be stale. " + String(e),
-          );
-      }
+
+  const role = sessionStorage.getItem("drillRole") || "";
+  const [items, list] = useState<Awaited<ReturnType<typeof pending>>>([]);
+  const latest = useRef(0);
+  function apply(r: { data: State; version: number }) {
+    if (r.version >= latest.current) {
+      latest.current = r.version;
+      setState(r.data);
+      setVersion(r.version);
     }
-    poll();
-    const timer = setInterval(poll, 2000);
+  }
+  async function refresh() {
+    try {
+      list(await pending(role));
+      if (!navigator.onLine) throw Error("Disconnected");
+      await sync(role, token);
+      const r = await request("inbox", { headers });
+      if (r.version >= latest.current) {
+        apply(r);
+        await save(role, r);
+      }
+      list(await pending(role));
+      setError("");
+    } catch (e) {
+      setError(
+        "Offline or session expired · cached drill may be stale · " + String(e),
+      );
+    }
+  }
+  useEffect(() => {
+    async function load() {
+      const cached = await snapshot(role);
+      if (cached) {
+        apply(cached);
+        setError("Checking cached drill·");
+      }
+      await refresh();
+    }
+    load().catch((e) => setError("Storage unavailable " + String(e)));
+    const timer = setInterval(refresh, 2000);
+    window.addEventListener("online", refresh);
     return () => {
-      current = false;
       clearInterval(timer);
+      window.removeEventListener("online", refresh);
     };
   }, [token]);
   async function send(
@@ -145,26 +189,39 @@ function Dashboard({ token }: { token: string }) {
     setBusy(true);
     setNotice("");
     try {
-      await request("drills/current/" + action, {
-        method: "POST",
-        headers: {
-          ...headers,
-          "Content-Type": "application/json",
-          "Idempotency-Key": crypto.randomUUID(),
-          "If-Match": String(version),
-        },
-        body: JSON.stringify({ target, category, reviewed, number }),
-      });
-      const r = await request("inbox", { headers });
-      setState(r.data);
-      setVersion(r.version);
-      setNotice("Drill updated · " + action);
+      const body = JSON.stringify({ target, category, reviewed, number });
+      const id = crypto.randomUUID();
+      if (["ack", "help", "Reached", "Unreached"].includes(action)) {
+        await queue({ role, action, version, body, id });
+        await refresh();
+        setNotice(
+          (await pending(role)).length
+            ? "Saved on device · awaiting review or sync"
+            : "Drill response synchronized",
+        );
+      } else {
+        await request("drills/current/" + action, {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+            "Idempotency-Key": id,
+            "If-Match": String(version),
+          },
+          body,
+        });
+        await refresh();
+        setNotice("Drill updated · " + action);
+      }
     } catch (e) {
-      setNotice(String(e) + " · Check current status before retrying.");
+      setNotice(String(e) + " · Check state before retrying");
     } finally {
       setBusy(false);
     }
   }
+  const warning = s?.roads
+    ? baseWarning.replace("Lucknow", "Delhi")
+    : baseWarning;
   if (!s) return <main>{error || "Opening drill…"}</main>;
   const rows = s.rows,
     h = rows[0],
@@ -178,8 +235,9 @@ function Dashboard({ token }: { token: string }) {
       <div className="banner">
         <Snowflake size={40} />
         <div>
-          <h1>Severe cold wave</h1>Lucknow, Uttar Pradesh · Synthetic scenario ·
-          Outreach by 20:00 IST
+          <h1>Severe cold wave</h1>
+          {s.roads ? "Central Delhi" : "Lucknow, Uttar Pradesh"} · Synthetic
+          scenario · Outreach by 20:00 IST
         </div>
       </div>
       <p>
@@ -189,13 +247,44 @@ function Dashboard({ token }: { token: string }) {
       </p>
       <p role="alert">{error}</p>
       <div role="status">{notice}</div>
-      <fieldset disabled={busy || !!error}>
+      {items.map(({ key, op }) => (
+        <article key={String(key)}>
+          Pending · {op.action} · {JSON.parse(op.body).category} · revision{" "}
+          {op.version}
+          {op.conflict && (
+            <>
+              <p>
+                Conflict · {op.conflict} Review the refreshed record. Discard
+                this local copy before submitting a new response.
+              </p>
+              <button
+                onClick={async () => {
+                  if (confirm("Discard this unsent operation?")) {
+                    await discard(key);
+                    await refresh();
+                    setNotice("Local operation discarded");
+                  }
+                }}
+              >
+                Discard conflict
+              </button>
+            </>
+          )}
+        </article>
+      ))}
+      <fieldset
+        disabled={
+          busy ||
+          (!!error && s.role === "coordinator") ||
+          items.some((x) => x.op.conflict)
+        }
+      >
         {s.role === "household" ? (
           <article>
             <h2>{label(h.id)} · Warning inbox</h2>
             <p>{warning}</p>
             {"speechSynthesis" in window && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => {
                     speechSynthesis.cancel();
@@ -207,6 +296,8 @@ function Dashboard({ token }: { token: string }) {
                   <Volume2 />
                   Listen
                 </button>
+                <button onClick={() => speechSynthesis.pause()}>Pause</button>
+                <button onClick={() => speechSynthesis.resume()}>Resume</button>
                 <button onClick={() => speechSynthesis.cancel()}>Stop</button>
               </div>
             )}
@@ -256,12 +347,23 @@ function Dashboard({ token }: { token: string }) {
                   <h2>Outreach controls</h2>
                   <p>
                     Volunteer 01 · {s.available ? "Available" : "Unavailable"} ·
-                    Link 0–1 {s.closed ? "closed" : "open"} · Seed {s.seed}
+                    {s.roads ? "Road segment" : "Link 0–1"}{" "}
+                    {s.closed ? "closed" : "open"} · Seed {s.seed}
                   </p>
                   <div className="flex gap-2 flex-wrap">
+                    <button
+                      onClick={() =>
+                        confirm(
+                          "Reset current progress for the Delhi road drill?",
+                        ) && send("delhi", 0, "", true)
+                      }
+                    >
+                      Delhi road drill
+                    </button>
                     <button onClick={() => send("plan")}>Build proposal</button>
                     <button onClick={() => send("closure")}>
-                      {s.closed ? "Reopen" : "Close"} link 0–1
+                      {s.closed ? "Reopen" : "Close"}{" "}
+                      {s.roads ? "road segment" : "link 0–1"}
                     </button>
                     <button onClick={() => send("advance")}>
                       Advance 5 min
@@ -276,14 +378,14 @@ function Dashboard({ token }: { token: string }) {
                           send("reset", 0, "", true, +n);
                       }}
                     >
-                      Reset drill
+                      Reset grid drill
                     </button>
                   </div>
                 </article>
               </>
             ) : (
               <article>
-                <button onClick={() => send("availability")}>
+                <button disabled={!!error} onClick={() => send("availability")}>
                   Mark {s.available ? "unavailable" : "available"}
                 </button>
               </article>
@@ -291,9 +393,42 @@ function Dashboard({ token }: { token: string }) {
             <article>
               <h2>{s.approved ? "Approved exercise" : "Route review"}</h2>
               <p>
-                Synthetic grid only · 90 seconds per link · 3 minutes per stop ·
-                No navigation or dispatch
+                {s.roads
+                  ? "Delhi OSM · estimates up to 20 km/h · turn restrictions unavailable"
+                  : "Synthetic grid only · 90 seconds per link"}{" "}
+                · 3 minutes per stop · No navigation or dispatch
               </p>
+              {s.summary && (
+                <p>
+                  {s.summary.engine} · {s.summary.unassigned.length} unassigned
+                  · {s.summary.urgent_unassigned.length} open requests
+                  unassigned · {s.summary.churn[1]} sequence changes
+                </p>
+              )}
+              {s.paused && s.role === "coordinator" && (
+                <button
+                  onClick={() =>
+                    confirm(
+                      "Release the paused drill commitment after safety review?",
+                    ) && send("release", 0, "", true)
+                  }
+                >
+                  Review paused commitment
+                </button>
+              )}
+              {s.roads && (
+                <Roads
+                  points={rows.filter(
+                    (r) =>
+                      s.role === "volunteer" ||
+                      filter === "All" ||
+                      (filter === "Help" ? r.help.length : r.pending),
+                  )}
+                  lines={s.route.flatMap((l) =>
+                    l.geometry ? [l.geometry] : [],
+                  )}
+                />
+              )}
               {!s.route.length
                 ? "No current stops. Check availability and deadlines."
                 : s.route.map((l) => (
@@ -301,7 +436,7 @@ function Dashboard({ token }: { token: string }) {
                       <strong>
                         {label(l.id)} · finish {time(l.finish)}
                       </strong>{" "}
-                      · {l.path.join(" → ")}
+                      · {s.roads ? l.meters + " m" : l.path.join(" → ")}
                     </p>
                   ))}
               {s.route.length > 0 && !s.approved && (
@@ -319,7 +454,17 @@ function Dashboard({ token }: { token: string }) {
                 <>
                   <h2>Next · {label(h.id)}</h2>
                   <p>{h.help.join(", ") || "Receipt follow-up"}</p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {s.started == null ? (
+                      <button
+                        disabled={!!error}
+                        onClick={() => send("start", h.id)}
+                      >
+                        Start visit
+                      </button>
+                    ) : (
+                      <strong>In progress</strong>
+                    )}
                     {["Reached", "Unreached"].map((a) => (
                       <button key={a} onClick={() => send(a, h.id)}>
                         {a}
@@ -379,6 +524,8 @@ function Dashboard({ token }: { token: string }) {
           </>
         )}
       </fieldset>
+      {s.role === "coordinator" && <Source token={token} />}
+      {s.role === "volunteer" && <GPS />}
     </main>
   );
 }
