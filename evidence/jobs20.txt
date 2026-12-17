@@ -1,0 +1,7 @@
+{"event": "audit_recorded", "request_id": "df64ac5e-dd0f-449d-b310-0654935375f3"}
+Cancellation fence, role denial, stale and timeout passed
+100 Delhi households 4 pages, largest wire bytes 23523 pointer bytes 510
+500 Delhi households 12 pages, largest wire bytes 29763 pointer bytes 1422
+1000 Delhi households 22 pages, largest wire bytes 32337 pointer bytes 2562
+Signed coordinator large Delhi reset, plan, approval and closure with replay passed
+DynamoDB Local: 20 writes, one winner, replay stable, 1 audit after duplicate, malformed batch item isolated. Synthetic signed JWT and SQS envelope.

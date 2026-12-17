@@ -165,6 +165,18 @@ def run():
             identifier = result["data"].get("job") or result["data"]["id"]
             row = cloud.current_job(db, table, identifier)
             assert row["phase"]["S"] == "queued"
+            if action == "closure":
+                inbox = cloud.dispatch(
+                    {
+                        "headers": event["headers"],
+                        "rawPath": "/api/v1/inbox",
+                        "requestContext": {"http": {"method": "GET"}},
+                    },
+                    db,
+                    table,
+                )["data"]
+                assert inbox["replanStatus"] == "queued"
+                assert not inbox["route"] and not inbox["approved"]
             if action == "plan":
                 row.update(
                     attempt=cloud.number(1), lease=cloud.number(int(time.time()) + 100)

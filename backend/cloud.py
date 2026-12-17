@@ -149,6 +149,15 @@ def dispatch(event, db, table):
     if path == "/api/v1/inbox" and method == "GET":
         if role == "coordinator":
             body["roadAsset"] = roads_enabled
+        pending = body.pop("pendingPlan", None)
+        if pending:
+            # Preserve previous assignments for optimization only.
+            body.update(route=[], summary=None, approved=False)
+            if role == "coordinator":
+                job = read(db, table, "JOB#" + pending)
+                body["replanStatus"] = (
+                    current_job(db, table, pending)["phase"]["S"] if job else "expired"
+                )
         return scoped(body, role, version)
     if not path.startswith("/api/v1/drills/current/") or method != "POST":
         raise HTTPException(404, "Unknown operation")

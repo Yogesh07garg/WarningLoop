@@ -40,6 +40,7 @@ type Row = {
   deadline: number;
 };
 type State = {
+  replanStatus?: string;
   role: string;
   backup?: { available: boolean };
   roads?: boolean;
@@ -894,6 +895,14 @@ function Dashboard({ token }: { token: string }) {
                 </>
               )}
               <h2>{s.approved ? "Approved exercise" : "Route review"}</h2>
+              {s.replanStatus && (
+                <p role="status">
+                  Previous route withdrawn · replacement {s.replanStatus}.{" "}
+                  {["queued", "running"].includes(s.replanStatus)
+                    ? "Wait for review before visits."
+                    : "Build a fresh proposal."}
+                </p>
+              )}
               <p>
                 {s.roads
                   ? "Delhi OSM · estimates up to 20 km/h · turn restrictions unavailable"
