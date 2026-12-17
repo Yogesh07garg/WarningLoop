@@ -18,7 +18,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F11 | Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates. | Mandatory | PARTIAL (browser13) |
 | F12 | Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence. | Mandatory | PASS ([telegram21](../evidence/telegram21.md), local) |
 | F13 | Optional: actual compliant SMS send and acknowledgement if supported, cost and consent evidence; otherwise optional not built. | Optional | OPTIONAL_NOT_BUILT |
-| F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Mandatory | PARTIAL (unit12) |
+| F14 | Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status. | Optional | PARTIAL (unit12) |
 | F15 | Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original. | Mandatory | PARTIAL (browser13) |
 | F16 | Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review. | Mandatory | PARTIAL (browser13) |
 | F17 | Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution. | Mandatory | PARTIAL (browser13) |
@@ -52,4 +52,4 @@ All 28 mandatory rows are PARTIAL including F24, where local implementation exis
 See [jobs23](../evidence/jobs23.md), [channel25](../evidence/channel25.md) and [current closure](CLOSURE.md). Three mandatory passes F05, F08 and local F12. All other mandatory features remain partial. No hosted validation.
 
 ## receipt26
-Four mandatory passes F03, F05, F08 and F12 locally. 24 PARTIAL, 0 FAIL. See [receipt26](PROGRESS.md) for the acceptance evidence.
+Four mandatory passes F03, F05, F08 and F12 locally. 23 PARTIAL, 0 FAIL after the participant amendment (27 mandatory, F14 optional PARTIAL). See [receipt26](PROGRESS.md) for the acceptance evidence.

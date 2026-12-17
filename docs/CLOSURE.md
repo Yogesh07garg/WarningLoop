@@ -2,7 +2,7 @@
 
 [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-4 PASS, 24 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 4 PASS, 23 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
@@ -18,7 +18,7 @@
 |F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | Clustering, production tile rights, phone and marker timing review|
 |F11|Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates.|PARTIAL|browser25 coarse foreground sharing and permission denial | Physical accuracy, background and battery checks, server revocation under lost connectivity|
 |F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PASS|[telegram21](../evidence/telegram21.md) participant delivery and polling, fixture forgery, duplicate and retry tests | Local provider only. Hosted callbacks remain unverified|
-|F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
+|F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|Optional PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
 |F15|Approved EN/HI variants preserve critical numbers/negation/location/time; human review; fallback original.|PARTIAL|English and draft Hindi rehearsal | Fluent reviewer approval of numbers, negation, times and location|
 |F16|Phone playback EN/HI, pause/stop/transcript, human comprehension/pronunciation review.|PARTIAL|Desktop speech controls | Motorola voice availability, comprehension and fallback|
 |F17|Licensed raster overlay source/date/units/nodata, no live prediction claim; layer toggles and attribution.|PARTIAL|browser25 private verified RP100 overlay | Publisher raw class key and redistribution basis or final private-only distribution review|

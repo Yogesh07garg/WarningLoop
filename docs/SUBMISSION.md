@@ -4,7 +4,7 @@
 
 A household can read a cold-wave warning and still need blankets. WarningLoop keeps those facts separate. In a synthetic Delhi exercise, households request help, a coordinator reviews unresolved needs and volunteers receive only approved work. Directed road paths, deadlines and frozen visits constrain the proposal. A separate validator checks each proposed schedule.
 
-The local implementation uses React, TypeScript, Python and SQLite. A participant received a private Telegram drill and returned independent receipt and assistance callbacks. The Android journey and official WhatsApp delivery still need physical verification. The public alert preview samples SACHET separately from the synthetic exercise.
+The local implementation uses React, TypeScript, Python and SQLite. A participant received a private Telegram drill and returned independent receipt and assistance callbacks. Android testing is pending. Optional WhatsApp has fixture coverage only and remains disabled by default. The public alert preview samples SACHET separately from the synthetic exercise.
 
 The Mumbai design uses Cognito, API Gateway, Lambda, DynamoDB, EventBridge Pipes and SQS. We tested conditional publication and recovery with DynamoDB Local and a constrained Linux container. Actual AWS execution remains unverified. Replace this paragraph with measured deployment evidence only after approval and a successful run.
 
@@ -16,7 +16,7 @@ OpenAI Codex assisted with code, tests and documentation. Road geometry © OpenS
 |---|---|
 |0–10|Title over a synthetic cold-wave drill. Who still needs heat after reading a warning?|
 |10–20|Show a genuine dated SACHET sample with source and freshness. Cut explicitly to the synthetic exercise.|
-|20–45|Use redacted telegram21 evidence with permission. Show the separate welfare and blanket requests, then an in-app acknowledgement. Receipt cannot establish safety.|
+|20–45|Use redacted telegram21 evidence with permission. Show the separate welfare and blanket requests, then an in-app acknowledgement. Receipt cannot establish safety. Omit optional WhatsApp.|
 |45–65|Filter outstanding work. Follow one household through the score, cutoff and unresolved assistance list.|
 |65–90|Zoom to Delhi streets and credit OSM. Explain an unassigned stop and show independent validation before coordinator approval.|
 |90–115|Begin a visit, close an edge on its path and show withdrawal, the revised proposal or pause, and renewed review.|

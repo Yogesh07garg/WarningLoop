@@ -25,3 +25,8 @@ dist/
 evidence/private/
 secrets*
 credentials*
+
+evidence/*.err
+*.tfvars.json
+*.tfplan
+*.tfbackend

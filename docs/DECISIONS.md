@@ -19,3 +19,6 @@ Read-only raster metadata check of the private reclassified tile found uint8, no
 
 ## gate31
 Receipt26 supersedes channel25 only for the local F03 gate. Two-second updates apply to active visible dashboards. Hidden, expired or idle views require return, reload or interaction. The participant's financial ceilings override the target deployment date. No inference of credit eligibility, billing cap or AWS validation from local tests. Keep the reclassified flood tile excluded. An ODbL continuous-depth product requires independent acquisition and validation.
+
+## After 36294a8, 17 December 2026
+Participant amendment supersedes original PROJECT_SPEC and FEATURE_SPEC scope. F14 joins optional F13 and F30. Keep TESTING_SPEC delivery criteria intact for any future F14 PASS. No Meta onboarding or live test required for release. All other gates unchanged. Of 27 mandatory, four PASS and 23 PARTIAL.
