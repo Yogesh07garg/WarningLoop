@@ -146,6 +146,7 @@ def transact(
             if body["route"] or body.get("summary") or body.get("pendingPlan"):
                 job = body["pendingPlan"] = str(uuid.uuid4())
             pointer = cloud.stage(db, table, body, version + 1, state)
+            pointer.pop("rollback", None)  # Erasure must survive rollback.
             pointer["epoch"] = cloud.number(version + 1)
             snapshot = {"epoch": version + 1}
             result = main.reply(
@@ -168,6 +169,7 @@ def transact(
                 pointer = cloud.stage(db, table, body, next_version, state)
             result = main.reply({**outcome, "action": "callback/" + role}, next_version)
         elif preview:
+            cloud.admit(db, table, "preview", 100)
             result = main.apply_preview(c, alerts.refresh_snapshot(source))
         else:
             raw = event.get("body") or ""
@@ -231,7 +233,7 @@ def transact(
         db.transact_write_items(
             TransactItems=[
                 mutation,
-                *([cloud.insert_job(table, job, result["version"])] if job else []),
+                *([cloud.insert_job(db, table, job, result["version"])] if job else []),
                 {"Put": update},
                 {
                     "Put": {
@@ -287,6 +289,7 @@ def operator_delivery(db, table, dest, expected, *, authorized=False, transport=
             operation=operation,
         )
 
+    cloud.admit(db, table, "outbound", 12)
     persist(state, prepare)
     if not claim:
         return "NOT_CLAIMED"
@@ -295,7 +298,7 @@ def operator_delivery(db, table, dest, expected, *, authorized=False, transport=
         if cloud.read(db, table, "STATE") != state:
             return False
         item = cloud.read(db, table, "CHANNEL")
-        if not item:
+        if not item or int(item["expires"]["N"]) <= time.time():
             return False
         snapshot = json.loads(zlib.decompress(item["payload"]["B"]))
         return any(

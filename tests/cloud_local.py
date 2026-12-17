@@ -36,6 +36,18 @@ def run():
         ],
         BillingMode="PAY_PER_REQUEST",
     )
+
+    def contend(_):
+        try:
+            cloud.admit(db, table, "race", 5)
+            return True
+        except HTTPException as exc:
+            assert exc.status_code == 429
+            return False
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(contend, range(24))) == 5
+    print("Atomic allowance: exactly five of 24 admitted")
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     os.environ.update(
         ISSUER="https://example.invalid",
@@ -520,6 +532,37 @@ def verify_webhooks(db, table):
         print(
             "Signed synthetic Meta status, forged event denial, Telegram replay, scoped export, active erasure and stale plan passed"
         )
+
+    live = cloud.read(db, table, "STATE")
+    assert "rollback" not in live
+    active = cloud.restore(db, table, live)
+    for suffix, age in (("orphan", 700), ("fresh", 0), ("rollback", 700)):
+        db.put_item(
+            TableName=table,
+            Item={
+                **cloud.key("PAGE#" + suffix),
+                "staged": cloud.number(int(time.time()) - age),
+            },
+        )
+    live["rollback"] = {"S": json.dumps({"test": "PAGE#rollback"})}
+    db.put_item(TableName=table, Item=live)
+    cursor = None
+    while True:
+        _, cursor = cloud.reclaim(db, table, cursor)
+        if not cursor:
+            break
+    assert not cloud.read(db, table, "PAGE#orphan")
+    assert cloud.read(db, table, "PAGE#fresh")
+    assert cloud.read(db, table, "PAGE#rollback")
+    assert cloud.restore(db, table, live) == active
+    expired = str(uuid.uuid4())
+    record = cloud.insert_job(db, table, expired, 1)["Put"]
+    record["Item"]["expires"] = cloud.number(1)
+    db.put_item(**record)
+    denied(lambda: cloud.current_job(db, table, expired), 404)
+    print(
+        "Paged sweep retained current, rollback and fresh staging. Expired job hidden before TTL."
+    )
 
 
 if __name__ == "__main__":

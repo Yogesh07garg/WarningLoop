@@ -94,17 +94,15 @@ def stage(db, table, body, version, previous=None):
         manifest[name] = sk
         if old.get(name) == sk:
             continue
-        try:
-            db.put_item(
-                TableName=table,
-                Item={**key(sk), "body": {"S": payload}},
-                ConditionExpression="attribute_not_exists(pk)",
-            )
-        except ClientError as exc:
-            if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
-                raise
-            if read(db, table, sk)["body"]["S"] != payload:
-                raise HTTPException(503, "Staged data mismatch") from exc
+        # Refresh the staging lease even if an abandoned writer used this hash.
+        db.put_item(
+            TableName=table,
+            Item={
+                **key(sk),
+                "body": {"S": payload},
+                "staged": number(int(time.time())),
+            },
+        )
     pointer = encoded(manifest)
     if len(pointer) > 100_000:
         raise HTTPException(413, "Manifest exceeds staging limit")
@@ -113,7 +111,61 @@ def stage(db, table, body, version, previous=None):
         "epoch": (previous or {}).get("epoch", number(1)),
         "version": {"N": str(version)},
         "manifest": {"S": pointer},
+        "rollback": (previous or {}).get("manifest", {"S": "{}"}),
     }
+
+
+def reclaim(db, table, cursor=None):
+    """One operator maintenance batch. Never grant DeleteItem to request handlers."""
+    state = read(db, table, "STATE")
+    if not state or "manifest" not in state:
+        return 0, None
+    keep = {
+        sk
+        for field in ("manifest", "rollback")
+        if field in state
+        for sk in json.loads(state[field]["S"]).values()
+    }
+    # All writers finish within 90 s. A repeated hash refreshes staged before
+    # publication. The transaction fences both a concurrent refresh and commit.
+    cutoff = number(int(time.time()) - 600)
+    page = db.query(
+        TableName=table,
+        ConsistentRead=True,
+        Limit=8,
+        KeyConditionExpression="pk=:pk AND begins_with(sk,:prefix)",
+        ExpressionAttributeValues={":pk": key("")["pk"], ":prefix": {"S": "PAGE#"}},
+        ProjectionExpression="sk, staged",
+        **({"ExclusiveStartKey": cursor} if cursor else {}),
+    )
+    count = 0
+    for row in page["Items"]:
+        sk = row["sk"]["S"]
+        if sk in keep or int(row.get("staged", number(0))["N"]) >= int(cutoff["N"]):
+            continue
+        db.transact_write_items(
+            TransactItems=[
+                {
+                    "ConditionCheck": {
+                        "TableName": table,
+                        "Key": key("STATE"),
+                        "ConditionExpression": "#v=:v",
+                        "ExpressionAttributeNames": {"#v": "version"},
+                        "ExpressionAttributeValues": {":v": state["version"]},
+                    }
+                },
+                {
+                    "Delete": {
+                        "TableName": table,
+                        "Key": key(sk),
+                        "ConditionExpression": "attribute_not_exists(staged) OR staged < :cutoff",
+                        "ExpressionAttributeValues": {":cutoff": cutoff},
+                    }
+                },
+            ]
+        )
+        count += 1
+    return count, page.get("LastEvaluatedKey")
 
 
 def restore(db, table, state):
@@ -140,7 +192,22 @@ def restore(db, table, state):
     return body
 
 
+def admit(db, table, bucket, limit):
+    """Charge before work. A crash can waste capacity but cannot return it twice."""
+    try:
+        db.update_item(
+            TableName=table,
+            Key=key("LIMIT#" + bucket),
+            UpdateExpression="ADD usedUnits :one",
+            ConditionExpression="attribute_not_exists(usedUnits) OR usedUnits < :limit",
+            ExpressionAttributeValues={":one": number(1), ":limit": number(limit)},
+        )
+    except db.exceptions.ConditionalCheckFailedException as exc:
+        raise HTTPException(429, "Drill workload allowance exhausted") from exc
+
+
 def dispatch(event, db, table):
+    admit(db, table, "api", 20000)
     headers = {k.lower(): v for k, v in event["headers"].items()}
     path = event["rawPath"]
     method = event["requestContext"]["http"]["method"]
@@ -183,7 +250,7 @@ def dispatch(event, db, table):
                 job = read(db, table, "JOB#" + pending)
                 body["replanStatus"] = (
                     current_job(db, table, pending, reconcile=True)["phase"]["S"]
-                    if job
+                    if job and int(job["expires"]["N"]) > time.time()
                     else "expired"
                 )
         result = scoped(body, role, version)
@@ -222,6 +289,8 @@ def dispatch(event, db, table):
     ).hexdigest()
 
     def replay(item):
+        if int(item["expires"]["N"]) <= time.time():
+            raise HTTPException(409, "Operation expired")
         if item["digest"]["S"] != signature:
             raise HTTPException(409, "Operation reused")
         return json.loads(item["result"]["S"])
@@ -272,7 +341,7 @@ def dispatch(event, db, table):
         db.transact_write_items(
             TransactItems=[
                 {"Put": put},
-                *([insert_job(table, pending, version + 1)] if pending else []),
+                *([insert_job(db, table, pending, version + 1)] if pending else []),
                 {
                     "Put": {
                         "TableName": table,
@@ -303,6 +372,10 @@ def batch(records, db, table):
         try:
             event = json.loads(record["body"])
             row = event["dynamodb"]["NewImage"]
+            if row["pk"] != key("")["pk"] or not row["sk"]["S"].startswith("OP#"):
+                raise ValueError("Wrong audit source")
+            if int(row["expires"]["N"]) <= time.time():
+                continue
             result = json.loads(row["result"]["S"])
             correlation = str(uuid.UUID(result["request_id"]))
             db.put_item(
@@ -364,7 +437,8 @@ def number(n):
     return {"N": str(n)}
 
 
-def insert_job(table, identifier, revision):
+def insert_job(db, table, identifier, revision):
+    admit(db, table, "jobs", 100)
     now = int(time.time())
     row = {
         **key("JOB#" + identifier),
@@ -427,7 +501,7 @@ def transition(db, table, row, phase, pointer=None):
 
 def current_job(db, table, identifier, *, reconcile=False):
     row = read(db, table, "JOB#" + identifier)
-    if not row:
+    if not row or int(row["expires"]["N"]) <= time.time():
         raise HTTPException(404, "Unknown job")
     if row["phase"]["S"] in ("queued", "running") and time.time() >= int(
         row["deadline"]["N"]
@@ -460,7 +534,7 @@ def jobs(db, table, path, method, headers, role, subject, version):
         if not existing:
             if expected != version:
                 raise HTTPException(409, "Refresh drill")
-            write = insert_job(table, identifier, version)
+            write = insert_job(db, table, identifier, version)
             write["Put"]["Item"]["owner"] = {"S": subject}
             try:
                 db.put_item(**write["Put"])

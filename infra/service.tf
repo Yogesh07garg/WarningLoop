@@ -61,7 +61,7 @@ resource "aws_iam_role_policy" "fn" {
   role     = aws_iam_role.fn[each.key].id
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.function[each.key].arn}:*" },
-    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem"] : ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"], Resource = aws_dynamodb_table.drill.arn }
+    { Effect = "Allow", Action = each.key == "worker" ? ["dynamodb:PutItem"] : concat(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem"], each.key == "api" ? ["dynamodb:UpdateItem"] : []), Resource = aws_dynamodb_table.drill.arn }
   ], each.key != "api" ? [{ Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = each.key == "planner" ? aws_sqs_queue.planning.arn : aws_sqs_queue.events.arn }] : []) })
 }
 resource "aws_lambda_function" "fn" {
