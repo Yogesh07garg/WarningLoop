@@ -1,0 +1,13 @@
+2026-12-17T08:50:40.6303621+05:30
+bf1a0c21a8ebfc107b4ff0f665fa927855734012
+All checks passed!
+Success: no issues found in 2 source files
+....                                                                     [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 1 warning in 1.76s
+Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified
