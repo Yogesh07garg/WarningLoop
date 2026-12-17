@@ -11,7 +11,7 @@ Each row is a task. Until linked to a run, source, environment, timestamp, comma
 | F04 | Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy. | Mandatory | PARTIAL (unit07) |
 | F05 | 100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback. | Mandatory | PASS (guard01, unit18, browser25, limits02) |
 | F06 | Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths. | Mandatory | PARTIAL (roads02) |
-| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PARTIAL (mumbai03, browser22) |
+| F07 | Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected. | Mandatory | PASS (flight38) |
 | F08 | Close edge, affected path invalidated, valid alternate or no route; reopen and recompute. | Mandatory | PASS (unit18, browser25) |
 | F09 | Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation. | Mandatory | PARTIAL (browser13) |
 | F10 | 1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls. | Mandatory | PARTIAL (browser19) |
@@ -55,3 +55,5 @@ See [jobs23](../evidence/jobs23.md), [channel25](../evidence/channel25.md) and [
 Four mandatory passes F03, F05, F08 and F12 locally. 23 PARTIAL, 0 FAIL after the participant amendment (27 mandatory, F14 optional PARTIAL). See [receipt26](PROGRESS.md) for the acceptance evidence.
 
 cap34 adds F02. Five mandatory PASS, 22 PARTIAL, 0 FAIL.
+
+flight38 adds F07. 6 mandatory PASS, 21 PARTIAL, 0 FAIL.

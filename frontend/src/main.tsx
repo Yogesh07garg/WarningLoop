@@ -721,6 +721,20 @@ function Dashboard({ token }: { token: string }) {
                       Enable volunteer 02
                     </button>
                   )}
+                  {[s.available, s.backup?.available].map((active, index) =>
+                    active && !error ? (
+                      <button
+                        key={index}
+                        onClick={() =>
+                          confirm(
+                            "Only continue after independently confirming this volunteer stopped and returned to the previous endpoint. Withdraw approval and release their unfinished stops?",
+                          ) && send("standdown", index, "origin", true)
+                        }
+                      >
+                        Release offline volunteer 0{index + 1}
+                      </button>
+                    ) : null,
+                  )}
                   <p>
                     Volunteer 01 · {s.available ? "Available" : "Unavailable"} ·
                     {s.roads ? "Road segment" : "Link 0–1"}{" "}

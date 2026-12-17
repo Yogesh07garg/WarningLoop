@@ -281,6 +281,15 @@ def act(s, role, action, a, optimize=None):
                     person["position"] = person.pop("transit")[0]
                 person["started"] = None
             # Keep pause set until plan() validates the replacement.
+        elif action == "standdown" and a.reviewed and a.target < len(team(s)):
+            # Coordinator has independently checked the volunteer stopped.
+            # Never release the other worker's frozen leg.
+            offline = team(s)[a.target]
+            if offline.get("transit"):
+                if a.category != "origin":
+                    raise HTTPException(409, "Verify return to origin before release")
+                offline["position"] = offline.pop("transit")[0]
+            offline.update(available=False, started=None)
         elif action == "backup" and "backup" not in s:
             s["backup"] = {
                 "position": s.get("home", 0),

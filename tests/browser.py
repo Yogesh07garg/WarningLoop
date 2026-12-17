@@ -161,7 +161,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         "Response dropped after HTTP 200, same idempotency key retried once, queue cleared"
     )
     c.set_default_timeout(25000)
-    c.get_by_text("Delhi road drill").click()
+    c.get_by_text("Other · Record fulfillment").wait_for()
+    with c.expect_response("**/drills/current/delhi") as reset:
+        c.get_by_text("Delhi road drill").click()
+    assert reset.value.status==200, reset.value.status
     c.get_by_text("Central Delhi", exact=False).wait_for()
     c.get_by_text("Build proposal").click()
     c.get_by_text("Approve exercise").wait_for()
@@ -239,6 +242,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print(
         "Second volunteer scoped Delhi route, emulated foreground GPS stop and reapproval after withdrawal verified"
     )
+    backup.get_by_text("Mark available", exact=True).click()
+    c.get_by_text("Volunteer 02 / Available").wait_for()
+    c.get_by_text("Approve exercise").click()
+    backup.get_by_text("Approved exercise").wait_for()
+    backup.context.set_offline(True)
+    backup.get_by_text("Cached route", exact=False).wait_for()
+    c.get_by_role("button", name="Release offline volunteer 02").click()
+    c.get_by_text("Volunteer 02 / Unavailable").wait_for()
+    c.get_by_text("Approve exercise").wait_for()
+    assert c.locator(".leg").filter(has_text="V2 /").count() == 0
+    backup.context.set_offline(False)
+    backup.get_by_text("Mark available", exact=True).wait_for()
+    assert not backup.get_by_text("Start visit").count()
+    print("Reviewed offline release, no stale assignment on reconnect")
     c.get_by_text("Review static flood layer").click()
     c.get_by_text("Private review", exact=False).wait_for()
     assert c.locator(".leaflet-overlay-pane path").count() >= 177
@@ -250,10 +267,15 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_role("button", name="Schedule closure").wait_for()
     print("Keyboard road schedule and cancellation")
     print("Local CEMS/JRC class polygons rendered and toggled off")
+    large_start = time.perf_counter()
     c.get_by_text("Delhi / 1,000 households").click()
     c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()
     c.get_by_label("Filter households").select_option("All")
     c.locator(".household-marker").nth(999).wait_for(state="attached")
+    print(
+        "Large reset to 1000 markers seconds",
+        round(time.perf_counter() - large_start, 3),
+    )
     assert c.locator("[data-household]").count() == 1000
     assert c.evaluate("document.documentElement.scrollWidth<=innerWidth")
     c.get_by_label("Filter households").select_option("Outstanding")

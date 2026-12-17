@@ -326,8 +326,10 @@ def dispatch(event, db, table):
         raise HTTPException(409, "Wait for a validated proposal")
     act(body, role, action, data, defer)
     pending = body.get("pendingPlan")
-    if pending and pending == before:
-        pending = body["pendingPlan"] = str(uuid.uuid4())
+    job_write = None
+    if pending:
+        pending, job_write = replan_write(db, table, before, version + 1)
+        body["pendingPlan"] = pending
     result = reply({"mode": "DRILL", "action": action}, version + 1)
     if pending:
         result["data"]["job"] = pending
@@ -355,7 +357,7 @@ def dispatch(event, db, table):
         db.transact_write_items(
             TransactItems=[
                 {"Put": put},
-                *([insert_job(db, table, pending, version + 1)] if pending else []),
+                *([job_write] if job_write else []),
                 {
                     "Put": {
                         "TableName": table,
@@ -539,6 +541,36 @@ def handler(event, context):
 
 def number(n):
     return {"N": str(n)}
+
+
+def replan_write(db, table, before, revision):
+    # A queued automatic job consumes only one grant for a burst. Claim and
+    # publication both fence the token, so a concurrent worker wins or retries.
+    row = read(db, table, "JOB#" + before) if before else None
+    if (
+        row
+        and "owner" not in row
+        and row["phase"]["S"] == "queued"
+        and row["attempt"] == number(0)
+        and row["revision"] == number(revision - 1)
+        and int(row["deadline"]["N"]) > time.time() + 100
+    ):
+        updated = {
+            **row,
+            "revision": number(revision),
+            "token": {"S": str(uuid.uuid4())},
+        }
+        return before, {
+            "Put": {
+                "TableName": table,
+                "Item": updated,
+                "ConditionExpression": "#t=:old",
+                "ExpressionAttributeNames": {"#t": "token"},
+                "ExpressionAttributeValues": {":old": row["token"]},
+            }
+        }
+    identifier = str(uuid.uuid4())
+    return identifier, insert_job(db, table, identifier, revision)
 
 
 def insert_job(db, table, identifier, revision):

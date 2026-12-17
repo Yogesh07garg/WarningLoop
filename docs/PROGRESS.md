@@ -138,3 +138,6 @@ Next address [financial feasibility and bootstrap](APPROVAL.md) before any autho
 
 ## channel37 · F24/F28 PARTIAL
 3e98585 DLQ review and replay exercised again in DynamoDB Local audit dd4f33eb-b85a-49df-bcb9-3b545d5f94e1. Same run tested scheduled-source adapter with synthetic CAP, receipt of correlated audit, no auto-publication, cooldown, manual activation and withdrawal. Signed webhook fixtures, duplicate delivery and expired claim safeguards remain emulation. Terraform validate, Ruff and CI mypy passed. No live scheduling, provider send or AWS actions. Review supervisor profile in APPROVAL.md. Pending deployed correlation and envelope verification.
+
+## flight38 · F07 PASS
+[Run and limits](../evidence/flight38.md). 6 mandatory PASS, 21 PARTIAL. Nine two-worker scenarios, browser offline release, three coalesced changes and guard01 churn comparison. Synthetic in-flight positions. Physical connectivity tracked under F09/F11.

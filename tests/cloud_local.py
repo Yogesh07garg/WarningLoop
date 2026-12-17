@@ -300,6 +300,17 @@ def run():
                 )["data"]
                 assert inbox["replanStatus"] == "queued"
                 assert not inbox["route"] and not inbox["approved"]
+                for _ in range(2):
+                    version += 1
+                    event["headers"].update(
+                        {"if-match": str(version), "idempotency-key": str(uuid.uuid4())}
+                    )
+                    assert cloud.dispatch(event, db, table)["data"]["job"] == identifier
+                assert not cloud.transition(db, table, row, "running")
+                assert cloud.current_job(db, table, identifier)[
+                    "revision"
+                ] == cloud.number(version + 1)
+                print("Three closures coalesced, original claim fenced")
             if action == "plan":
                 row.update(
                     attempt=cloud.number(1), lease=cloud.number(int(time.time()) + 100)

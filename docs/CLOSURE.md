@@ -2,7 +2,7 @@
 
 [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-27 mandatory, 5 PASS, 22 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 6 PASS, 21 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
@@ -12,7 +12,7 @@
 |F04|Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy.|PARTIAL|winter-v1 unknown factors visible with zero contribution, gate31 | Qualified emergency outreach policy review|
 |F05|100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback.|PASS|guard01 90 static + 36 dynamic validated, unit18 role, infeasibility and zero-budget fallback, browser25 proposal and approval, limits02 | Local acceptance met. Hosted operation tracked under F24|
 |F06|Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths.|PARTIAL|Delhi hash and direction checks | Turn and barrier review, raw sample replication, snapping failure UI and reproducible licensed acquisition|
-|F07|Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected.|PARTIAL|unit18 interrupted edge, frozen task and stale job, guard01 36 replans | Coalesce event bursts, verify positions and offline claim release across workers|
+|F07|Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected.|PASS|[flight38](../evidence/flight38.md) Nine two-worker scenarios, browser offline release, three coalesced changes and guard01 churn comparison|Synthetic in-flight positions. Physical connectivity tracked under F09/F11.|
 |F08|Close edge, affected path invalidated, valid alternate or no route; reopen and recompute.|PASS|unit18 scheduled affected Delhi path, both directions excluded, valid replacement, reopening, isolated destination reason and interrupted pause. browser25 impact confirmation | Local acceptance met. One interval at a time, conservative early avoidance|
 |F09|Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation.|PARTIAL|browser25 ordered dependent requests and duplicate recovery | Physical reopen, eviction and revoked volunteer report resolution|
 |F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | Clustering, production tile rights, phone and marker timing review|

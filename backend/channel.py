@@ -90,7 +90,7 @@ def transact(
     preview = path.endswith("/import")
     subject = path.endswith("/subject")
     pointer = None
-    job = None
+    job_write = None
     epoch = int((state or {}).get("epoch", cloud.number(1))["N"])
     item = cloud.read(db, table, "CHANNEL")
     snapshot = json.loads(zlib.decompress(item["payload"]["B"])) if item else {}
@@ -171,7 +171,9 @@ def transact(
             if next_version != version:
                 body = json.loads(encoded_body)
                 if body["route"] or body.get("summary") or body.get("pendingPlan"):
-                    job = body["pendingPlan"] = str(uuid.uuid4())
+                    body["pendingPlan"], job_write = cloud.replan_write(
+                        db, table, body.get("pendingPlan"), next_version
+                    )
                 pointer = cloud.stage(db, table, body, next_version, state)
             result = main.reply({**outcome, "action": "callback/" + role}, next_version)
         elif preview:
@@ -239,7 +241,7 @@ def transact(
         db.transact_write_items(
             TransactItems=[
                 mutation,
-                *([cloud.insert_job(db, table, job, result["version"])] if job else []),
+                *([job_write] if job_write else []),
                 {"Put": update},
                 {
                     "Put": {
