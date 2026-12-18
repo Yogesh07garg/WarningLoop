@@ -649,40 +649,43 @@ function Dashboard({ token }: { token: string }) {
                 </button>
               </div>
             )}
-            <hr />
-            <h2>Did you get this warning?</h2>
-            <p>Confirming receipt keeps your requests open.</p>
-            {h.ack ? (
-              <strong>Receipt confirmed</strong>
-            ) : (
-              <button className="primary" onClick={() => send("ack")}>
-                Confirm receipt
-              </button>
-            )}
-            <h2>Request assistance</h2>
-            <div className="flex flex-wrap gap-3">
-              <select
-                aria-label="Assistance type"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {s.categories.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-              {!h.help.includes(category) && (
-                <button
-                  className="primary"
-                  onClick={() => send("help", 0, category)}
-                >
-                  Request help
+            <section className="receipt">
+              <h2>Did you get this warning?</h2>
+              <p>Confirming receipt keeps your requests open.</p>
+              {h.ack ? (
+                <strong>Receipt confirmed</strong>
+              ) : (
+                <button className="primary" onClick={() => send("ack")}>
+                  Confirm receipt
                 </button>
               )}
-            </div>
-            <p className={h.help.length ? "open-help" : ""} role="status">
-              Open requests · {h.help.join(", ") || "None"}
-            </p>
-            <p>Reported fulfilled · {h.fulfilled.join(", ") || "None"}</p>
+            </section>
+            <section className="assistance">
+              <h2>Request assistance</h2>
+              <div className="flex flex-wrap gap-3">
+                <select
+                  aria-label="Assistance type"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  {s.categories.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+                {!h.help.includes(category) && (
+                  <button
+                    className="primary"
+                    onClick={() => send("help", 0, category)}
+                  >
+                    Request help
+                  </button>
+                )}
+              </div>
+              <p className={h.help.length ? "open-help" : ""} role="status">
+                Open requests · {h.help.join(", ") || "None"}
+              </p>
+              <p>Reported fulfilled · {h.fulfilled.join(", ") || "None"}</p>
+            </section>
           </article>
         ) : (
           <>
@@ -690,32 +693,33 @@ function Dashboard({ token }: { token: string }) {
               <>
                 <div className="counts grid grid-cols-2 md:grid-cols-3 gap-3">
                   {[
-                    "Households",
-                    "Received",
-                    "Unconfirmed",
-                    "Need help",
-                    "Reported contact",
-                    "Reported fulfilled",
-                  ].map((k, i) => (
-                    <article key={k}>
-                      {k}
-                      <strong>
-                        {
-                          [
-                            rows.length,
-                            ack,
-                            rows.length - ack,
-                            help,
-                            rows.filter((r) => r.contact === "Reached").length,
-                            rows.filter((r) => r.fulfilled.length).length,
-                          ][i]
-                        }
-                      </strong>
+                    ["Confirmed receipts", ack + " / " + rows.length],
+                    ["Households needing help", help],
+                    ["Unassigned", s.summary?.unassigned.length ?? "No plan"],
+                    ["Unconfirmed", rows.length - ack],
+                    [
+                      "Available volunteers",
+                      Number(s.available) + Number(!!s.backup?.available),
+                    ],
+                    [
+                      "Until cutoff",
+                      Math.max(0, Math.ceil((7200 - s.clock) / 60)) + " min",
+                    ],
+                  ].map(([title, value]) => (
+                    <article key={title}>
+                      {title}
+                      <strong>{value}</strong>
                     </article>
                   ))}
                 </div>
                 <article id="controls" className="controls">
                   <h2>Outreach controls</h2>
+                  <p>
+                    Reported contact ·{" "}
+                    {rows.filter((r) => r.contact === "Reached").length} /
+                    Reported fulfilled ·{" "}
+                    {rows.filter((r) => r.fulfilled.length).length} households
+                  </p>
                   <div className="coverage">
                     <span>
                       Receipt coverage · {Math.round((ack / rows.length) * 100)}
@@ -1002,11 +1006,27 @@ function Dashboard({ token }: { token: string }) {
                   <h2 className="next">
                     {error ? "Last saved visit" : "Next"} · {label(h.id)}
                   </h2>
-                  <p>{h.help.join(", ") || "Receipt follow-up"}</p>
+                  <div className="visit">
+                    <strong>
+                      {h.help.length
+                        ? "Outstanding · " + h.help.join(", ")
+                        : "Receipt follow-up"}
+                    </strong>
+                    {s.route[0] && (
+                      <div>
+                        Modeled arrival · {time(s.route[0].finish - 180)} IST
+                      </div>
+                    )}
+                    <small>
+                      Reached records contact only. Assistance stays open until
+                      fulfillment is recorded.
+                    </small>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {s.started == null ? (
                       <button
                         disabled={!!error}
+                        className="primary"
                         onClick={() => send("start", h.id)}
                       >
                         Start visit
@@ -1085,11 +1105,12 @@ function Dashboard({ token }: { token: string }) {
               {s.summary?.diff?.length ? (
                 <details>
                   <summary>
-                    Review {s.summary.diff.length} assignment changes
+                    Review {s.summary.diff.length} assignment changes · previous
+                    → proposed
                   </summary>
                   {s.summary.diff.map((d) => (
                     <p key={d.id}>
-                      {label(d.id)} / {assignment(d.before)} to{" "}
+                      {label(d.id)} / {assignment(d.before)} →{" "}
                       {assignment(d.after)}
                     </p>
                   ))}
@@ -1188,7 +1209,9 @@ function Dashboard({ token }: { token: string }) {
                         <p>Unassigned / {s.summary.reasons[r.id]}</p>
                       )}
                       <div>
-                        Priority {r.score} · {r.reasons.join(" / ")}
+                        <strong>Priority {r.score}</strong> ·{" "}
+                        {r.help.length ? "Open assistance first · " : ""}{" "}
+                        {r.reasons.join(" / ")}
                       </div>
                       {r.help.map((c) => (
                         <button

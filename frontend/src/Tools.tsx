@@ -53,6 +53,8 @@ export function Roads({
   const [selection, selectPoint] = useState("");
   const [groupNearby, setGrouping] = useState(true);
   const clustered = groupNearby && points.length >= 250 && !selection;
+  const viewport = useRef<{ center: L.LatLng; zoom: number } | null>(null);
+  const fit = useRef<() => void>(() => {});
   const markers = useRef(new Map<string, L.CircleMarker>());
   const view = useRef<L.Map | null>(null);
   const selected = points.find((p) => String(p.id) === selection && p.point);
@@ -65,10 +67,11 @@ export function Roads({
   ]);
   useEffect(() => {
     // A fast street response can arrive before the first household bounds.
-    const map = L.map(ref.current!, { attributionControl: false }).setView(
-      [28.63, 77.21],
-      13,
-    );
+    const map = L.map(ref.current!, {
+      attributionControl: false,
+      zoomSnap: 0.1,
+      maxZoom: 20,
+    }).setView([28.63, 77.21], 13);
     L.control
       .attribution({ prefix: false })
       .addAttribution(
@@ -133,7 +136,9 @@ export function Roads({
         const p = members[0];
         const marker = L.circleMarker(p.point!, {
           className: "household-marker",
-          radius: 5,
+          radius: 3.5,
+          weight: 1,
+          fillColor: "#ed902c",
           color: "#9b4800",
           fillOpacity: 0.8,
         })
@@ -146,16 +151,30 @@ export function Roads({
     lines.forEach((line) =>
       L.polyline(line.path, {
         interactive: false,
+        weight: 4,
+        opacity: 1,
         color: line.worker ? "#732d91" : "#064da1",
         dashArray: line.worker ? "8 5" : undefined,
         className: "route-worker-" + line.worker,
       }).addTo(group),
     );
     if (group.getBounds().isValid()) bounds.extend(group.getBounds());
-    if (bounds.isValid())
-      // Street data can replace this map before an animated fit finishes.
-      map.fitBounds(bounds, { padding: [18, 18], maxZoom: 16, animate: false });
-    else map.setView([28.63, 77.21], 13);
+    fit.current = () => {
+      if (bounds.isValid())
+        map.fitBounds(bounds, {
+          paddingTopLeft: [12, 12],
+          paddingBottomRight: [12, 26],
+          maxZoom: 19,
+          animate: false,
+        });
+      viewport.current = null;
+    };
+    const saved = viewport.current;
+    if (saved) map.setView(saved.center, saved.zoom, { animate: false });
+    else fit.current();
+    map.on("moveend", () => {
+      viewport.current = { center: map.getCenter(), zoom: map.getZoom() };
+    });
     draw();
     if (clustered) map.on("zoomend", draw);
     if (streets?.length)
@@ -184,7 +203,7 @@ export function Roads({
     marker.setRadius(9).bringToFront().openTooltip();
     return () => {
       marker.closeTooltip();
-      if (view.current?.hasLayer(marker)) marker.setRadius(5);
+      if (view.current?.hasLayer(marker)) marker.setRadius(3.5);
     };
   }, [selection, key, layer, clustered]);
   return (
@@ -246,18 +265,31 @@ export function Roads({
         role="region"
         aria-label="Synthetic households and proposed paths. Use arrow keys to pan and plus or minus to zoom."
         ref={ref}
-        style={{ height: 300, background: "#eef3ed" }}
+        className="road-map"
       />
-      <p>
-        {streets?.length
-          ? "Grey · Delhi road network. "
-          : streets
-            ? "Street layer unavailable. "
-            : "Loading streets. "}
-        Amber dots · synthetic households. Numbered circles · grouped
-        households. Solid blue · V1. Dashed purple · V2. Modeled routes only. No
-        live traffic.
-      </p>
+      <div className="legend">
+        <button
+          type="button"
+          onClick={() => {
+            selectPoint("");
+            fit.current();
+          }}
+        >
+          Fit map
+        </button>
+        <span>
+          {streets?.length
+            ? "Delhi · OSM"
+            : streets
+              ? "Street layer unavailable."
+              : "Loading streets."}
+        </span>
+        <span>● Household</span>
+        {clustered && <span>⑩ Group count</span>}
+        <span className="v1">V1 · solid</span>
+        <span className="v2">V2 · dashed</span>
+        <small>Modeled routes · No live traffic</small>
+      </div>
     </>
   );
 }

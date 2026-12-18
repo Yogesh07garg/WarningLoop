@@ -95,6 +95,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                     width,
                     control,
                 )
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            if role == "coordinator" and width == 1440:
+                p.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+                p.screenshot(path=f"evidence/private/{sys.argv[1]}-overview.png")
+                p.locator(".leaflet-container").first.evaluate(
+                    "el=>el.scrollIntoView({block:'center',behavior:'instant'})"
+                )
             p.screenshot(path=f"evidence/private/{sys.argv[1]}-{role}-{width}.png")
             print(
                 role,
