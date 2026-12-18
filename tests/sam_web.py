@@ -1,5 +1,6 @@
 """Loopback static host and serialized SAM Local transport. No SQLite."""
 
+import os
 import threading
 
 import httpx
@@ -9,6 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+alternate = os.getenv("WL_ALTERNATE") == "1"
+port = 8093 if alternate else 8092
+origin = f"http://127.0.0.1:{port}"
+lambda_port = 3053 if alternate else 3052
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
 lock = threading.Lock()
@@ -17,7 +22,7 @@ lock = threading.Lock()
 def invoke(event):
     with lock:
         response = httpx.post(
-            "http://127.0.0.1:3052/2015-03-31/functions/Trial/invocations",
+            f"http://127.0.0.1:{lambda_port}/2015-03-31/functions/Trial/invocations",
             json=event,
             trust_env=False,
             timeout=95,
@@ -29,7 +34,7 @@ def invoke(event):
 @app.api_route("/api/v1/{path:path}", methods=["GET", "POST", "DELETE"])
 async def api(path: str, request: Request):
     headers = request.headers
-    if headers.get("origin", "http://127.0.0.1:8092") != "http://127.0.0.1:8092":
+    if headers.get("origin", origin) != origin:
         return JSONResponse({}, 403)
     if path.startswith("local/") and headers.get("x-drill") == "synthetic":
         role = path.split("/")[-1]
@@ -65,4 +70,9 @@ async def api(path: str, request: Request):
         return JSONResponse({"message": "SAM Local unavailable"}, 503)
 
 
-app.mount("/", StaticFiles(directory=".local/sam-ui", html=True))
+app.mount(
+    "/",
+    StaticFiles(
+        directory=".local/sam-ui-alt" if alternate else ".local/sam-ui", html=True
+    ),
+)

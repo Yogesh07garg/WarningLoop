@@ -1,5 +1,16 @@
+param([switch]$Rehearse, [switch]$Alternate)
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot/.."
+$env:WL_ALTERNATE=if ($Alternate) {'1'} else {'0'}
+$web=if ($Alternate) {8093} else {8092}
+$lambda=if ($Alternate) {3053} else {3052}
+$ui=if ($Alternate) {'.local/sam-ui-alt'} else {'.local/sam-ui'}
+$network="wl-$web-$PID"
+foreach ($port in $web,$lambda) {
+  if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $port) {
+    throw "Port $port already in use. Close the previous session or select the other port pair with -Alternate."
+  }
+}
 $env:AWS_ACCESS_KEY_ID='local'
 $env:AWS_SECRET_ACCESS_KEY='local'
 $env:AWS_SESSION_TOKEN=$null
@@ -14,8 +25,8 @@ $env:VITE_SAM_TRIAL='1'
 try {
   npm.cmd --prefix frontend run build
   if ($LASTEXITCODE) {throw 'SAM browser build failed'}
-  New-Item -ItemType Directory -Force .local/sam-ui | Out-Null
-  Copy-Item frontend/dist/* .local/sam-ui -Recurse -Force
+  New-Item -ItemType Directory -Force $ui | Out-Null
+  Copy-Item frontend/dist/* $ui -Recurse -Force
 } finally {
   $env:VITE_SAM_TRIAL=$null
   npm.cmd --prefix frontend run build
@@ -34,30 +45,37 @@ CMD ["local_lambda.handler"]
 "@ | Set-Content .local/web52/Dockerfile
 docker build --network none -t warningloop:web52 .local/web52
 if ($LASTEXITCODE) { throw 'Build failed' }
-docker network create --internal wl52
+docker network create --internal $network
 if ($LASTEXITCODE) { throw 'Network unavailable' }
 try {
-  $id=docker run --pull never --rm -d --network wl52 --network-alias wl-db amazon/dynamodb-local:latest
+  $id=docker run --pull never --rm -d --network $network --network-alias wl-db amazon/dynamodb-local:latest
   if ($LASTEXITCODE) { throw 'No DynamoDB Local' }
   try {
     Start-Sleep 4
 
-    $sam=Start-Process .local/sam42/Scripts/sam.exe -ArgumentList 'local start-lambda -t tests/web.yaml --docker-network wl52 --skip-pull-image --region ap-south-1 --warm-containers EAGER --port 3052' -WindowStyle Hidden -RedirectStandardError .local/web52.err.log -RedirectStandardOutput .local/web52.log -PassThru
+    $sam=Start-Process .local/sam42/Scripts/sam.exe -ArgumentList "local start-lambda -t tests/web.yaml --docker-network $network --skip-pull-image --region ap-south-1 --warm-containers EAGER --port $lambda" -WindowStyle Hidden -RedirectStandardError .local/sam-$web.err.log -RedirectStandardOutput .local/sam-$web.log -PassThru
     try {
+      $ready=$null
       for ($i=0;$i -lt 60;$i++) {
-        if ($sam.HasExited) { throw 'See .local/web52.err.log' }
+        if ($sam.HasExited) { throw "See .local/sam-$web.err.log" }
         try {
-          $ready=Invoke-RestMethod -Uri http://127.0.0.1:3052/2015-03-31/functions/Trial/invocations -Method Post -ContentType application/json -Body '{"initialize":true}' -NoProxy
+          $ready=Invoke-RestMethod -Uri http://127.0.0.1:${lambda}/2015-03-31/functions/Trial/invocations -Method Post -ContentType application/json -Body '{"initialize":true}' -NoProxy -TimeoutSec 30
           if ($ready.ready) {break}
-          throw 'Initialization failed'
+          if ($i -ge 2) {throw "Initialization failed. See .local/sam-$web.err.log"}
+          Start-Sleep 2
         } catch [System.Net.Http.HttpRequestException] { Start-Sleep 1 }
       }
       if (!$ready.ready) {throw 'SAM unavailable'}
-      .venv/Scripts/python -m uvicorn tests.sam_web:app --host 127.0.0.1 --port 8092 --no-access-log
+      if ($Rehearse) {
+        .venv/Scripts/python -m tests.screens rehearsal55 --sam --launch
+      } else {
+        .venv/Scripts/python -m uvicorn tests.sam_web:app --host 127.0.0.1 --port $web --no-access-log
+      }
+      if ($LASTEXITCODE) {throw 'SAM browser session failed'}
     } finally {
       if (!$sam.HasExited) {taskkill /PID $sam.Id /T /F}
-      docker ps -q --filter network=wl52 --filter ancestor=warningloop:rapid-x86_64 | ForEach-Object {docker stop $_}
+      docker ps -q --filter network=$network --filter ancestor=warningloop:rapid-x86_64 | ForEach-Object {docker stop $_}
     }
   } finally { docker stop $id }
-} finally { docker network rm wl52 }
+} finally { docker network rm $network }
 

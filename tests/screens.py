@@ -14,19 +14,36 @@ from backend import main
 os.environ["LOCAL_DRILL"] = "1"
 with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     main.db = temp + "/browser.db"
+    sam = "--sam" in sys.argv
+    launch = not sam or "--launch" in sys.argv
+    app, port = main.app, 18092
+    if sam and launch:
+        from tests.sam_web import app, port
     server = uvicorn.Server(
-        uvicorn.Config(main.app, host="127.0.0.1", port=18092, log_level="error")
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
     )
     thread = threading.Thread(target=server.run, daemon=True)
-    sam = "--sam" in sys.argv
-    url = "http://127.0.0.1:8092" if sam else "http://127.0.0.1:18092"
-    if not sam:
+    url = f"http://127.0.0.1:{port if launch else 8092}"
+    if launch:
         thread.start()
     for _ in range(100):
-        if sam or server.started:
+        if not launch or server.started:
             break
         time.sleep(0.05)
-    assert sam or server.started
+    assert not launch or server.started
+    if sam:
+        import httpx
+
+        with httpx.Client(trust_env=False, timeout=5) as client:
+            for _ in range(30):
+                try:
+                    if client.get(url).is_success:
+                        break
+                except httpx.ConnectError:
+                    pass  # Uvicorn may still be binding its loopback socket.
+                time.sleep(1)
+            else:
+                raise RuntimeError(f"SAM browser host unavailable at {url}")
     browser = pw.chromium.launch(channel="msedge")
 
     errors = []
@@ -78,7 +95,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_text("Approve exercise").click(timeout=30000)
     c.get_by_text("Approved exercise").wait_for()
     for role in ("coordinator", "household", "volunteer"):
-        for width in (360, 1440):
+        for width in (360, 390, 1280, 1366, 1440):
+            if sam and width not in (360, 1440):
+                continue
             p = page(role, width)
             if role == "household":
                 p.get_by_text("Receipt confirmed").wait_for()
@@ -138,6 +157,6 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print("Blankets reassigned to V2 after V1 withdrawal")
     browser.close()
     server.should_exit = True
-    if not sam:
+    if launch:
         thread.join(5)
     assert not errors, errors
