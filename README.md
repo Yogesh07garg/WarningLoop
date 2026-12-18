@@ -19,6 +19,6 @@ The public build starts on the Lucknow practice grid. A [smaller Delhi road data
 - [One consented Telegram drill](evidence/telegram21.md) · [Independent validation and tradeoffs](docs/TRIALS.md)
 - [Original acceptance matrix](docs/CLOSURE.md) · [Device test](docs/MOTOROLA.md) · [Interview notes](docs/INTERVIEW.md)
 
-[Release checklist and independent reviews](docs/READY54.md)
+[Release checklist and independent reviews](docs/READY54.md) · [Motorola observations](evidence/motorola55.md) · [Recording rehearsal](evidence/release55.md) · [Privacy review](docs/PRIVACY55.md)
 
 ChatGPT supervised development. OpenAI Codex assisted with implementation, testing and documentation.

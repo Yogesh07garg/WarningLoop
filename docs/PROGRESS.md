@@ -1,4 +1,9 @@
 # Progress
+
+## Release55 · 18 December 2026
+
+F09/F11/F16/F19/F23/F27 remain partial. [Motorola55](../evidence/motorola55.md) preserves device observations and read-only SQLite corroboration. [Release55](../evidence/release55.md) records the desktop browser, SAM, layout and regression results, failed attempts and limits. 31256ac recovery and speech, 8d1efb2 SAM launcher, 0561aa4 map spacing. Original matrix unchanged. Next [remaining phone tests](MOTOROLA.md), [recording](SUBMISSION.md), [private redaction review](PRIVACY55.md) and [participant gates](READY54.md). No publication, managed deployment or submission.
+
 17 Dec 2026 IST. Opening verified. No prior Git history. Phase A in progress. Ledger covers F01–30. Next local drill integration.
 
 ## local01 handoff

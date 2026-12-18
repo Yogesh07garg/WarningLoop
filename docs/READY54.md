@@ -6,16 +6,16 @@
 
 - [x] Impact. Show the same synthetic household through receipt, unmet need and reassignment.
 - [x] AWS. Rehearse local SAM and DynamoDB Local using [Integration53](../evidence/integration53.md). Show an actual invocation and persisted response in the cut.
-- [x] Usability and execution. Desktop browser drill, narrow viewport, offline recovery and human approval. Physical and independent reviews remain open.
+- [x] Usability and execution. Desktop browser drill, narrow viewport, offline recovery and human approval. [Motorola](../evidence/motorola55.md) verified part of the offline journey. Device retests and independent reviews remain open.
 - [ ] Video. Record [165-second sequence](SUBMISSION.md), caption, check credits, measure under 180 seconds and verify public or unlisted YouTube access signed out.
 
 ## Participant gates
 
 - [ ] Confirm team check-in, enrollment verification (permitted after submission), eligibility and rights. Confirm form deadline before the advertised Sunday 20 December 2026 midnight IST close. Finish early.
-- [ ] Approve private redactions, verify mapped history, then separately authorize public GitHub release. Check signed-out clone, notices, Actions run and README. See [publication](RELEASE53.md).
+- [ ] Approve private redactions, verify mapped history, then separately authorize public GitHub release. Check signed-out clone, notices, Actions run and README. See [privacy and verification commands](PRIVACY55.md).
 - [ ] Review short writeup below, video and links. Submit once per team only after explicit authorization. Retain confirmation.
 
-During a winter warning, a family can receive a message and still need blankets. WarningLoop keeps those requests open, ranks follow-ups and shows which visits cannot fit. A separate validator checks the schedule before a coordinator approves it. When a road closes or a volunteer withdraws, the coordinator can review a replacement. Our synthetic Delhi drill runs from the browser through AWS SAM Local to DynamoDB Local. Identity and queue delivery are simulated. Travel estimates omit turn restrictions and live traffic. No managed deployment or emergency dispatch. ChatGPT supervised development and OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors, ODbL.
+During a winter warning, a family can receive a message and still need blankets. WarningLoop keeps those requests open, ranks follow-ups and shows which visits cannot fit. A separate validator checks the schedule before a coordinator approves it. When a road closes or a volunteer withdraws, the coordinator can review a replacement. In a separate Motorola SQLite drill, receipts rose from 56 to 57 after reconnection and role reselection. One blanket request remained open. Our synthetic Delhi drill runs from the browser through AWS SAM Local to DynamoDB Local. Identity and queue delivery are simulated. Travel estimates omit turn restrictions and live traffic. No managed deployment or emergency dispatch. ChatGPT supervised development and OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors, ODbL.
 
 ## Outside submission gates
 
