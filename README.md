@@ -51,3 +51,7 @@ ChatGPT supervised development. OpenAI Codex assisted with implementation, testi
 ## Licensing
 
 The [MIT licence](LICENSE) covers original WarningLoop source and its accompanying original documentation. The [Delhi road database](data/README.md) is © OpenStreetMap contributors under ODbL 1.0. [Third-party packages](docs/ATTRIBUTION.md) retain their own terms. Restricted flood inputs and derivatives, private evidence and recordings are excluded from distribution.
+
+## History and privacy
+
+For publication, the participant replaced personal email addresses in Git metadata with a GitHub no-reply address and replaced Windows home-directory prefixes in historical test logs with %USERPROFILE%. These changes produced new commit IDs. All 89 original commits retain their author and committer names, dates, messages and parent relationships. Older hash references identify the private originals. The original repository and commit mapping remain private. The release files are unchanged apart from this disclosure, added in a separate commit. Earlier notes about permission to publish personal details are superseded.
