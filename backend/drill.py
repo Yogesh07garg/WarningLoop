@@ -6,7 +6,7 @@ from itertools import pairwise
 import networkx as nx
 
 from .allocation import Worker, solve, validate
-from .roads import Travel, block, delhi
+from .roads import Travel, block, delhi, metres
 
 
 def seed(number: int = 17, count: int = 100):
@@ -82,13 +82,32 @@ def graph(closed):
     return g
 
 
+class RoadPlacementError(ValueError):
+    pass
+
+
+def snap_stop(g, nodes, point, limit_m=100):
+    """Find the nearest eligible node. Never invent a connecting road."""
+    if not nodes:
+        raise RoadPlacementError("No connected road")
+    distance, node = min((metres(point, g.nodes[n]["point"]), n) for n in nodes)
+    if not 0 <= distance <= limit_m:
+        raise RoadPlacementError("No connected road within range")
+    return node
+
+
 def road_seed(number, count=100):
     s = seed(number, count)
     g = delhi()
-    nodes = sorted(max(nx.strongly_connected_components(g), key=len))
+    nodes = sorted(max(nx.strongly_connected_components(g), key=len, default=set()))
+    if len(nodes) <= count:
+        raise RoadPlacementError("Too few connected road points")
     home, *destinations = random.Random(number).sample(nodes, count + 1)
     for row, node in zip(s["rows"], destinations, strict=True):
-        row.update(node=node, point=g.nodes[node]["point"])
+        # Round the synthetic location, then verify its designated road access point.
+        point = g.nodes[node]["point"]
+        location = tuple(round(value, 5) for value in point)
+        row.update(node=snap_stop(g, [node], location), point=point)
     s.update(roads=True, position=home, home=home, segment=[home, next(iter(g[home]))])
     return s
 

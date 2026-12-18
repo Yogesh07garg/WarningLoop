@@ -1,0 +1,7 @@
+# Central Delhi street database
+
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The adapted database in delhi.xml is distributed under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep this notice with copies and credit the contributors visibly on maps. The machine-readable adapted database is included in full. No external tiles.
+
+Overpass API source dated 2026-12-08 04:10:31 UTC. Source SHA-256 d6de092ba32cdb5c7aeaed659998cc03fa60ea04c5da51b08bdce9d87fdd5c1f. scripts/extract.py documents the one-time transformation from the original public OSM bytes. Keep complete ways within 28.620–28.642 N and 77.205–77.231 E, referenced nodes and routing tags only. The original acquisition omitted turn relations. No personal or synthetic household data in this database. The historical raw file is unnecessary to run the drill.
+
+From the repository root check Get-FileHash data/delhi.xml against 4bbf5d1710978f9d70d7110552812279374174dcfcf8270effd40663a25e78df. Leave WARNINGLOOP_OSM unset. Run python -m pytest tests/test_checkpoint.py then choose Delhi road drill. Unknown turns, missing streets, clipped boundaries and estimated speeds limit realism. No navigation or real dispatch. For an independent fresh acquisition use [OSM export](https://www.openstreetmap.org/export) and the class and restriction review in evidence/release44.md. A new download will differ.

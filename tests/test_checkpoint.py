@@ -162,3 +162,68 @@ def test_barriers_and_turns():
     <relation><tag k="type" v="restriction"/><member role="via" type="node" ref="4"/></relation>
     </osm>""")
     assert list(graph.edges) == [(1, 2)]
+
+
+def test_public_directed_geometry():
+    from itertools import pairwise
+    from pathlib import Path
+
+    import networkx as nx
+    from defusedxml.ElementTree import fromstring
+
+    from backend.roads import block, parse_roads
+
+    data = Path("data/delhi.xml").read_bytes()
+    g = parse_roads(data)
+    root = fromstring(data)
+    way = root.find("way[@id='23133486']")
+    assert way.find("tag[@k='oneway']").get("v") == "yes"
+    a, b = [int(n.get("ref")) for n in way.findall("nd")[:2]]
+    assert g.has_edge(a, b) and not g.has_edge(b, a)
+    segment = (7100760227, 9873623192)
+    assert g.has_edge(*segment) or g.has_edge(*segment[::-1])
+    detour = block(g, segment)
+    assert not detour.has_edge(*segment) and not detour.has_edge(*segment[::-1])
+    points = {
+        int(n.get("id")): (float(n.get("lat")), float(n.get("lon")))
+        for n in root.findall("node")
+    }
+    allowed = set()
+    for w in root.findall("way"):
+        tags = {t.get("k"): t.get("v") for t in w.findall("tag")}
+        direction = tags.get(
+            "oneway", "yes" if tags.get("junction") == "roundabout" else "no"
+        )
+        for u, v in pairwise(int(n.get("ref")) for n in w.findall("nd")):
+            if direction != "-1":
+                allowed.add((u, v))
+            if direction in ("no", "0", "false", "-1"):
+                allowed.add((v, u))
+    assert set(g.edges) <= allowed
+    assert all(g.nodes[n]["point"] == points[n] for n in g)
+    assert len(max(nx.strongly_connected_components(g), key=len)) >= 1001
+
+
+def test_failed_placement_preserves_drill(monkeypatch):
+    import networkx as nx
+
+    from backend.drill import seed
+
+    monkeypatch.setattr("backend.drill.delhi", lambda: nx.DiGraph())
+    s = seed()
+    with pytest.raises(HTTPException, match="Cannot place"):
+        act(s, "coordinator", "large", Action(reviewed=True))
+    assert s == seed()
+
+
+def test_snap_distance():
+    import networkx as nx
+
+    from backend.drill import RoadPlacementError, snap_stop
+
+    g = nx.DiGraph()
+    g.add_node(1, point=(0, 0))
+    g.add_node(2, point=(0, 0.001))
+    assert snap_stop(g, [1, 2], (0, 0.0009)) == 2
+    with pytest.raises(RoadPlacementError):
+        snap_stop(g, [1, 2], (0, 0.002))

@@ -16,7 +16,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .drill import assigned, plan, priority, road_seed, seed, snapshot, team, valid
+from .drill import (
+    RoadPlacementError,
+    assigned,
+    plan,
+    priority,
+    road_seed,
+    seed,
+    snapshot,
+    team,
+    valid,
+)
 from .roads import SOURCE, delhi
 
 app = FastAPI()
@@ -347,6 +357,11 @@ def act(s, role, action, a, optimize=None):
         elif action in ("delhi", "large") and a.reviewed:
             try:
                 new = road_seed(a.number, 1000 if action == "large" else 100)
+            except RoadPlacementError as exc:
+                raise HTTPException(
+                    409,
+                    "Cannot place all households on connected roads. Current drill unchanged.",
+                ) from exc
             except (OSError, ValueError) as exc:
                 raise HTTPException(503, "Verified OSM extract unavailable") from exc
             s.clear()

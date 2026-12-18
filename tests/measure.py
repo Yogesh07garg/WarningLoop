@@ -20,7 +20,7 @@ except ModuleNotFoundError:
 
 from backend.allocation import Worker, solve, validate
 from backend.drill import graph, priority, seed
-from backend.roads import DIGEST, Travel, block, delhi
+from backend.roads import SOURCE, Travel, block, delhi
 
 
 def log(**record):
@@ -105,7 +105,7 @@ def measure(
         log(seed=number, verified_paths=checked)
         assert all(r["node"] in distances for r in rows.values())
         log(
-            source=DIGEST,
+            source=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
             nodes=len(g),
             edges=g.size(),
             destinations=n,

@@ -14,9 +14,7 @@ import networkx as nx
 from defusedxml.ElementTree import fromstring
 
 DIGEST = "d6de092ba32cdb5c7aeaed659998cc03fa60ea04c5da51b08bdce9d87fdd5c1f"
-SOURCE = Path(
-    os.getenv("WARNINGLOOP_OSM", "feasibility-lab/evidence/stage2/roads/roads.osm")
-)
+SOURCE = Path(os.getenv("WARNINGLOOP_OSM", "data/delhi.xml"))
 
 
 def metres(a, b):
@@ -33,7 +31,10 @@ def metres(a, b):
 @lru_cache(maxsize=1)
 def delhi():
     data = SOURCE.read_bytes()
-    if hashlib.sha256(data).hexdigest() != DIGEST:
+    if hashlib.sha256(data).hexdigest() not in (
+        DIGEST,
+        "4bbf5d1710978f9d70d7110552812279374174dcfcf8270effd40663a25e78df",
+    ):
         raise ValueError("Unverified Delhi snapshot")
     return parse_roads(data)
 

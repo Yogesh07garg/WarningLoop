@@ -2,5 +2,5 @@
 
 from backend import main
 
-main.db = "rehearsal.db"
+main.db = "rehearsal-public52.db"
 app = main.app
