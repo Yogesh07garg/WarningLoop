@@ -90,6 +90,7 @@ const time = (seconds: number) =>
   String(18 + Math.floor(seconds / 3600)).padStart(2, "0") +
   ":" +
   String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+const samTrial = import.meta.env.VITE_SAM_TRIAL === "1";
 const baseWarning =
   "Synthetic drill. Severe cold wave in Lucknow. Confirm receipt or request assistance. No emergency services will be sent.";
 async function request(path: string, options: RequestInit) {
@@ -195,7 +196,7 @@ function App() {
         <strong className="flex items-center gap-3">
           <RadioTower /> WarningLoop
         </strong>
-        <b>DRILL · SYNTHETIC</b>
+        <b>{samTrial ? "SAM LOCAL · SYNTHETIC" : "DRILL · SYNTHETIC"}</b>
         {token && (
           <button
             onClick={() => {
@@ -493,7 +494,7 @@ function Dashboard({ token }: { token: string }) {
             routes: "Routes",
             controls: "Volunteers & drill",
             source: "Official alerts",
-            ...(hosted ? {} : { results: "Benchmarks & audit" }),
+            ...(hosted || samTrial ? {} : { results: "Benchmarks & audit" }),
           }).map(([id, title]) => (
             <a
               key={id}
@@ -812,7 +813,7 @@ function Dashboard({ token }: { token: string }) {
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     {!s.roadAsset && (
-                      <p>Practice grid · Delhi requires a private road file.</p>
+                      <p>Practice grid · Delhi road data unavailable.</p>
                     )}
                     {s.roadAsset && (
                       <>
@@ -1057,7 +1058,7 @@ function Dashboard({ token }: { token: string }) {
               )}
               <p>
                 {s.roads
-                  ? "Delhi OSM · estimates up to 20 km/h · turn restrictions unavailable"
+                  ? "Delhi OSM · synthetic stops placed directly on connected road nodes · estimates up to 20 km/h · turn restrictions unavailable"
                   : "Synthetic grid only · 90 seconds per link"}{" "}
                 · 3 minutes per stop · No navigation or dispatch
               </p>
@@ -1098,7 +1099,9 @@ function Dashboard({ token }: { token: string }) {
                 <Roads
                   roadToken={token}
                   token={
-                    !hosted && s.role === "coordinator" ? token : undefined
+                    !hosted && !samTrial && s.role === "coordinator"
+                      ? token
+                      : undefined
                   }
                   points={rows.filter(
                     (r) =>
@@ -1276,7 +1279,14 @@ function Dashboard({ token }: { token: string }) {
       {s.role === "coordinator" && (
         <>
           <div id="source">
-            <Source token={token} />
+            {samTrial ? (
+              <p>
+                Local Lambda · DynamoDB Local · simulated roles and queue.
+                External alerts off.
+              </p>
+            ) : (
+              <Source token={token} />
+            )}
           </div>
           <button
             onClick={async () => {
@@ -1317,7 +1327,7 @@ function Dashboard({ token }: { token: string }) {
           {positions.map((line) => (
             <p key={line}>{line}</p>
           ))}
-          {!hosted && (
+          {!hosted && !samTrial && (
             <div id="results">
               <Evidence token={token} />
             </div>

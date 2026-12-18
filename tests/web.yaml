@@ -1,0 +1,14 @@
+Transform: AWS::Serverless-2016-10-31
+Resources:
+  Trial:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: warningloop:web52
+      Timeout: 90
+      MemorySize: 1024
+      Environment:
+        Variables:
+          ISSUER: local-drill
+          WARNINGLOOP_OSM: /var/task/delhi.xml
+

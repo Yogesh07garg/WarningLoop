@@ -18,21 +18,24 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         uvicorn.Config(main.app, host="127.0.0.1", port=18092, log_level="error")
     )
     thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
+    sam = "--sam" in sys.argv
+    url = "http://127.0.0.1:8092" if sam else "http://127.0.0.1:18092"
+    if not sam:
+        thread.start()
     for _ in range(100):
-        if server.started:
+        if sam or server.started:
             break
         time.sleep(0.05)
-    assert server.started
+    assert sam or server.started
     browser = pw.chromium.launch(channel="msedge")
 
     errors = []
 
     def page(role, width):
         p = browser.new_page(viewport={"width": width, "height": 820})
-        p.set_default_timeout(8000)
+        p.set_default_timeout(22000)
         p.on("pageerror", lambda err: errors.append(err.stack))
-        p.goto("http://127.0.0.1:18092")
+        p.goto(url)
         p.get_by_text(role, exact=True).click()
         p.locator("fieldset").wait_for()
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -42,7 +45,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     empty.get_by_text("No current stops", exact=False).wait_for()
     empty.close()
     denied = browser.new_page()
-    denied.goto("http://127.0.0.1:18092")
+    denied.goto(url)
     denied.get_by_text("Volunteer 02", exact=True).click()
     denied.get_by_text("Access unavailable", exact=False).wait_for(timeout=6000)
     denied.close()
@@ -79,9 +82,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             p = page(role, width)
             if role == "household":
                 p.get_by_text("Receipt confirmed").wait_for()
-                p.locator(".open-help").evaluate(
-                    "el=>el.scrollIntoView({block:'end'})"
-                )
+                p.locator(".open-help").evaluate("el=>el.scrollIntoView({block:'end'})")
             else:
                 p.locator(".leaflet-container").first.evaluate(
                     "el=>el.scrollIntoView({block:'center'})"
@@ -130,5 +131,6 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print("Blankets reassigned to V2 after V1 withdrawal")
     browser.close()
     server.should_exit = True
-    thread.join(5)
+    if not sam:
+        thread.join(5)
     assert not errors, errors

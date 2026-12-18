@@ -1,4 +1,4 @@
-"""No road file, raster, external services or participant storage required."""
+"""Offline grid by default. --source adds a private read-only SACHET check."""
 
 import os
 import sys
@@ -42,6 +42,37 @@ def run():
                 page.locator("fieldset").wait_for()
                 if role == "coordinator":
                     page.on("dialog", lambda d: d.accept())
+                    from unittest.mock import patch
+
+                    from backend.drill import RoadPlacementError
+
+                    with patch(
+                        "backend.drill.snap_stop",
+                        side_effect=RoadPlacementError("out of range"),
+                    ):
+                        page.get_by_text("Delhi road drill", exact=True).click()
+                        page.get_by_text(
+                            "Cannot place all households", exact=False
+                        ).wait_for()
+                    print("Road placement failure visible", flush=True)
+                    if "--source" in sys.argv:
+                        with page.expect_response(
+                            "**/alerts/import", timeout=60000
+                        ) as response:
+                            page.get_by_text("Check SACHET", exact=True).click()
+                        data = response.value.json()["data"]
+                        print(
+                            data["status"],
+                            data["responses"],
+                            data.get("checked"),
+                            data.get("verified"),
+                            flush=True,
+                        )
+                        assert not data["stale"] and data["verified"]
+                        page.get_by_text(data["status"], exact=False).first.wait_for()
+                        assert any(
+                            x["digest"] == data["verified"] for x in data["history"]
+                        )
                     page.get_by_label("Timed exercise").select_option("Heatwave")
                     page.get_by_role("button", name="Start timed exercise").click()
                     page.get_by_role("heading", name="Heatwave", exact=True).wait_for()

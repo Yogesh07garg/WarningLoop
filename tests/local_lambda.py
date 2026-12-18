@@ -20,6 +20,8 @@ def handler(event, context):
         aws_secret_access_key="local",
     )
     table = "trial42"
+    if "rawPath" in event:
+        return browser(event, db, table, context)
     if event == {"verify": True}:
         pointer = cloud.read(db, table, "STATE")
         assert pointer["version"] == cloud.number(8)
@@ -29,6 +31,8 @@ def handler(event, context):
             "Blankets"
         ]
         return {"mode": "RESTORED", "revision": 8}
+    if event == {"initialize": True} and table in db.list_tables()["TableNames"]:
+        return {"ready": True}
     db.create_table(
         TableName=table,
         BillingMode="PAY_PER_REQUEST",
@@ -40,6 +44,8 @@ def handler(event, context):
             {"AttributeName": k, "AttributeType": "S"} for k in ("pk", "sk")
         ],
     )
+    if event == {"initialize": True}:
+        return {"ready": True}
     trace = []
 
     def snapshot():
@@ -112,3 +118,41 @@ def handler(event, context):
     state = publish(job, 8)
     assert state["closed"] and state["rows"][0]["help"] == ["Blankets"]
     return {"mode": "LOCAL DRILL", "households": len(state["rows"]), "trace": trace}
+
+
+def browser(event, db, table, context):
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    path = event["rawPath"]
+    role = event["headers"].get("authorization", "").removeprefix("Bearer ")
+    if role not in ("coordinator", "household", "volunteer", "backup") or not (
+        path.startswith(("/api/v1/drills/current/", "/api/v1/jobs"))
+        or path
+        in (
+            "/api/v1/inbox",
+            "/api/v1/streets",
+            "/api/v1/notifications",
+            "/api/v1/position",
+            "/api/v1/subject",
+        )
+    ):
+        return [403, {"message": "Unavailable in SAM drill"}]
+    try:
+        with patch.object(cloud, "authenticate", return_value=(role, role)):
+            result = cloud.dispatch(event, db, table)
+        if event["requestContext"]["http"]["method"] == "POST":
+            job = result["data"].get("id" if path == "/api/v1/jobs" else "job")
+            if job:
+                cloud.execute(db, table, job)
+            print(
+                context.aws_request_id,
+                path,
+                cloud.read(db, table, "STATE")["version"],
+                flush=True,
+            )
+        return [200, result]
+    except HTTPException as exc:
+        return [exc.status_code, {"message": exc.detail}]
+    except (ValidationError, ValueError, KeyError):
+        return [422, {"message": "Invalid drill input"}]
