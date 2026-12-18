@@ -1,5 +1,7 @@
 # WarningLoop
 
+[Release 58 verification](evidence/release58.md) · [Reproduce the Delhi demonstration](docs/DEMO58.md)
+
 **“I got the warning. I still need blankets.”** WarningLoop helps a coordinator decide who needs a visit before a cold night. A household can confirm receipt without closing its request. A volunteer sees approved work only. No real dispatch, safety assurance or live hazard coverage.
 
 ## Run the integrated winter drill
