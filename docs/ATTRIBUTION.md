@@ -180,3 +180,7 @@ scripts/public_scan.py inventories reachable commits, blobs and tracked working 
 ## Native review · verify44
 
 Run .venv/Scripts/python scripts/native_notices.py to build a private ZIP of installed native distribution notices with SHA-256 and an inventory. See [release44](../evidence/release44.md). This covers available wheel notices only. Rebuild locally from source and upstream distributions. Do not publish native wheels or base images with this repository. Keep the browser notice with any distributed frontend.
+
+## Release 59 distribution scope
+
+[MIT](../LICENSE) applies only to original WarningLoop software and associated original documentation. The smaller [adapted road database](../data/README.md) is included separately under ODbL 1.0. Earlier Delhi exclusions refer to the full extract. Exclude restricted flood assets and derivatives and all private evidence. Install third-party packages upstream with the pinned project files and retain generated browser notices. Historical inventories above do not relicense any dependency.

@@ -47,3 +47,7 @@ The public build starts on the Lucknow practice grid. A [smaller Delhi road data
 [Release checklist and independent reviews](docs/READY54.md) · [Motorola observations](evidence/motorola55.md) · [Recording rehearsal](evidence/release55.md) · [Privacy review](docs/PRIVACY55.md)
 
 ChatGPT supervised development. OpenAI Codex assisted with implementation, testing and documentation.
+
+## Licensing
+
+The [MIT licence](LICENSE) covers original WarningLoop source and its accompanying original documentation. The [Delhi road database](data/README.md) is © OpenStreetMap contributors under ODbL 1.0. [Third-party packages](docs/ATTRIBUTION.md) retain their own terms. Restricted flood inputs and derivatives, private evidence and recordings are excluded from distribution.

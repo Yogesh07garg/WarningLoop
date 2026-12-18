@@ -201,3 +201,7 @@ Local demonstration frozen at application tree e2445d1. [Regression, timing and 
 ## Release 59 · 18 December 2026
 
 Final local UI rehearsal completed on abf6d0e with public asset guards cb76bec. [Measurements, tests and handoff](../evidence/release59.md). Private gallery in evidence/private/Release59.html. All F01–F30 acceptance ratings remain unchanged. Fallback tag rollback-f04229b. Next obtain participant recording, licensing and privacy decisions. No publication, history rewrite, recording, hosted deployment or sends. OpenAI Codex assisted.
+
+## Local release preparation · 18 December 2026
+
+Application frozen at faad582. Participant authorized MIT for original code, local recording and historical email and path exposure. Preserve history. Release 59 tests and classifications remain in evidence/release59.md. Check candidate archive, reachable objects and local film in .local/film before seeking separate publication, upload and submission decisions. Device and independent reviews deferred.
