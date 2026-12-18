@@ -30,3 +30,12 @@ evidence/*.err
 *.tfvars.json
 *.tfplan
 *.tfbackend
+# Private hazard rasters, vector exports and local evidence bundles
+*.tif
+*.tiff
+*.geojson
+*.gpkg
+*.mbtiles
+*.shp
+*.zip
+*RP100*

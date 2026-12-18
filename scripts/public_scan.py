@@ -5,13 +5,16 @@ import subprocess
 from collections import Counter
 
 PATTERNS = {
+    # Also flag renamed TIFFs and serialized polygon layers in history.
+    "raster": rb"^(?:II[+*]\x00|MM\x00[+*])",
+    "polygon": rb'"type"\s*:\s*"(?:Multi)?Polygon"',
     "provider": rb"(?:AKIA|ASIA)[A-Z0-9]{16}|\b[0-9]{6,12}:[\w-]{30,}|gh[pousr]_[\w]{30,}|github_pat_[\w]{40,}|xox[baprs]-[\w-]{20,}",
     "private-key": rb"-----BEGIN [A-Z ]*PRIVATE KEY-----",
     "credential": rb"(?i)(?:password|api[_-]?key|secret_access_key|bearer|access_token|bot_token)\s*[:= ]\s*['\x22]?[\w/+=.-]{24,}",
     "personal-path": rb"(?i)[A-Z]:[\\/]+Users[\\/]+[^\\/\s]+[\\/]",
     "personal-mail": rb"(?i)[\w.+-]+@(?:gmail|outlook|yahoo|hotmail)\.[a-z]{2,}",
 }
-SENSITIVE = rb"(?i)(?:^|/)(?:\.env(?:\..*)?|credentials|.*\.(?:db|sqlite3?|pem|key|tfstate.*|tfvars.*|pbf|osm|tiff?|jpe?g|png|webp|zip|gz|tfplan))$"
+SENSITIVE = rb"(?i)(?:^|/)(?:\.env(?:\..*)?|credentials|.*\.(?:db|sqlite3?|pem|key|tfstate.*|tfvars.*|pbf|osm|tiff?|geojson|gpkg|mbtiles|shp|shx|dbf|vrt|jpe?g|png|webp|zip|gz|tfplan))$"
 
 
 def git(*args):

@@ -1,5 +1,14 @@
 import { readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+// Only the reviewed shell and compiled code may enter the public web bundle.
+for (const name of readdirSync("dist")) {
+  if (!["index.html", "icon.svg", "site.webmanifest", "assets"].includes(name))
+    throw new Error("Unreviewed public file: " + name);
+}
+for (const name of readdirSync("dist/assets")) {
+  if (!/^index-[\w-]+\.(css|js)$/.test(name))
+    throw new Error("Unreviewed compiled asset: " + name);
+}
 const packages = [
   "react",
   "react-dom",
