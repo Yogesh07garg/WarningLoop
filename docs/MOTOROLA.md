@@ -1,5 +1,11 @@
 # Motorola · one private session after exams · 20–30 minutes
 
+UI build be5ad3a. Check the receipt and assistance panels separately, modeled arrival before Start visit, and Fit map after panning. Keep PhoneTrial on 8091 with its lost-response injection.
+
+Private observation row per check — build / device and Chrome / time / action / observed result / PASS, FAIL or UNVERIFIED / private evidence reference. Cover service-worker control, English audio, Hindi audio, accessibility, offline reopen, reconnect, injected 503 and duplicate recovery, stale conflict, GPS denial and revocation, volunteer synchronization, map and list counts.
+
+Optional same-session smoke only. With a separate fresh 8092 SAM drill, forward 8092 to 127.0.0.1:8092. Open Household at http://127.0.0.1:8092/ and compare synthetic receipt and outstanding help with the desktop after reload. Label separately as physical browser → SAM Local. Remove both forwards after testing.
+
 Use synthetic records, a trusted PC, no provider credentials and a clean Chrome profile with no pending work. Save observations privately under evidence/private. For each step note pass, failure or unverified, time and any visible error. No coordinates, identifiers, private maps or tokens.
 
 1. **Connect (5 min)** From the project root run `npm.cmd --prefix frontend run build` then `.\scripts\start.ps1 -PhoneTrial`. Enable Developer options (tap Build number seven times), USB debugging and connect by data cable. Trust only this PC. In desktop Chrome open `chrome://inspect/#devices`, enable Discover USB devices and Port forwarding, device 8091 to localhost:8091. Open http://localhost:8091/ on both. Desktop Coordinator, phone Household. Record commit, Android/Chrome versions and install availability. Reload once. In the inspected phone Console check `window.isSecureContext && !!navigator.serviceWorker.controller`.
@@ -8,7 +14,7 @@ Use synthetic records, a trusted PC, no provider credentials and a clean Chrome 
 4. **Volunteer (6 min)** Exit household. Build, review and approve on PC. On phone Volunteer deny GPS, then grant in site settings. Note battery, time to fix, accuracy and age. Stop, grant again, background, check updates stop. Repeat foreground and revoke while active. Never share a fix. Disconnect, queue a previous contact. After confirming simulated work stopped, PC Release offline volunteer 01. Restore forwarding. Expect conflict, no stale completion or start. Review before discarding.
 5. **Map and finish (4 min)** After queues resolve, PC Delhi / 1,000 households if available. Phone Coordinator time first interaction, compare individual marker and filtered list counts, pan, select, build proposal, check route, attribution and overflow. Note stalls. Stop forwarding, revoke USB authorization, disable debugging and stop server with Ctrl+C. Report only redacted observations. Skip unavailable steps explicitly.
 
-## Acceptance sheet · use once with build 7682d58 or its documentation-only successor
+## Acceptance sheet · use once with build be5ad3a or a successor with unchanged UI
 
 Use the normal 8091 PhoneTrial build, separate from SAM. Leave WARNINGLOOP_OSM unset. Record one row per step with elapsed seconds, expected and observed state, PASS / FAIL / UNVERIFIED and a short error if needed. A redacted text log is sufficient. Only capture cropped status labels for video with consent. Never capture GPS values, USB serials or account details.
 
