@@ -187,3 +187,9 @@ UI be5ad3a, verification-only workflow c74755c. [SAM54, Browser54, Source54, Sca
 ## Release56 · 18 December 2026
 
 From fdb5f0c, dc67037 improved F01 preview recovery, F09 cache freshness, F11 stop feedback and F23 empty/error states. dcd7e4d covered F19, F22 and F28 local transport failure, cache safety and diagnostic IDs. F27 and F29 gained archive verification and CI checks. [Tests, logs, limitations and next actions](../evidence/release56.md). Original mandatory 8 PASS, 19 PARTIAL, 0 FAIL. F10 and F16 need physical checks. F04, F15, F18 and F29 need independent reviewers. F17 stays private. Hosted contracts remain open. Next run [Motorola](MOTOROLA.md), review safety manually and obtain the [release decisions](DECISIONS.md). OpenAI Codex assisted. No publication or video work.
+
+## Experience57 · 18 December 2026
+
+c3e26e4 UI and guided assistant, a44d840 browser coverage and SAM cleanup. [Measurements, failures, retests, evidence paths and remaining gates](../evidence/experience57.md). F03–11, F15–16, F19, F22–23 and F27–29 retain their acceptance status. 27 mandatory, 8 PASS, 19 PARTIAL, 0 FAIL. F13 OPTIONAL_NOT_BUILT, F14 PARTIAL, F30 PARTIAL. Role snapshots and curated English help only. No provider send, publication or managed AWS. OpenAI Codex assisted.
+
+Next isolate SAM review latency and intermittent large reset delay, complete the [Motorola checklist](MOTOROLA.md) on this layout, obtain independent language and safety reviews and retain hosted gates. Private gallery in evidence/private/Experience57.html. Original tag rollback-df99b69.

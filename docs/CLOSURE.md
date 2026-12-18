@@ -2,7 +2,7 @@
 
 [Release44 tests and limits](../evidence/release44.md) · [Local SAM acceptance](../evidence/sam43.md) · [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-27 mandatory, 8 PASS, 19 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 8 PASS, 19 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 OPTIONAL_NOT_BUILT. [F30 PARTIAL](../evidence/experience57.md) · role-scoped guided answers and abstention, incomplete alert grounding. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|

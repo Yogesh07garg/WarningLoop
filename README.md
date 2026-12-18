@@ -23,10 +23,16 @@ pwsh -NoProfile -File scripts/sam-web.ps1
 
 Wait for Uvicorn before opening the browser. If the default ports are occupied, append `-Alternate` and use http://127.0.0.1:8093. Start each disposable database session in a fresh browser profile. Finish or reconcile pending work before stopping the launcher. The launcher removes its local database on exit. For an automated Edge check add `-Rehearse` instead of interacting with the drill. See [release checks and limitations](evidence/release56.md).
 
+## Using the drill
+
+Choose one role per tab. In Coordinator, open the request filter or choose Show on map to inspect a stop. Above 200 results, choose View details first. Review route changes, availability, deadlines and safety before approving. Volunteer 02 is available only when enabled. In Household, select an assistance option and press Request help. Confirm receipt separately. Reconnect in the same role to reconcile pending changes.
+
+Guided assistant matches English questions locally to workflow help and the current role’s screen. It cannot act for you. Check the screen again before acting. Append `?noGuide` to the entry URL to omit the guide, or build with `VITE_GUIDE=off`. [Experience57 verification and limits](evidence/experience57.md)
+
 ## Fallbacks
 
 1. **AWS execution** · Follow [SAM setup](evidence/sam43.md) with Python 3.12, Docker Desktop Linux containers and PowerShell 7. Run `pwsh -NoProfile -File scripts/local-trial.ps1`. Look for LOCAL DRILL, validated revisions 5 and 8, then RESTORED in a second Lambda container. DynamoDB Local retains the state between invocations and is removed on exit. Identity and queue events use test fixtures. No managed deployment.
-2. **Interactive drill** · Follow [Windows setup](docs/GUIDE.md). Open http://127.0.0.1:8091/ in three tabs. Choose Coordinator, Household and Volunteer. Request Blankets, confirm receipt, review H-001, build a proposal and approve it after checking capacity. Close link 0–1 and review again. This browser uses SQLite independently of SAM. Keep the server on loopback and use synthetic records only.
+2. **Interactive drill** · Follow [Windows setup](docs/GUIDE.md). Open http://127.0.0.1:8091/ in three tabs. Choose Coordinator, Household and Volunteer. Request Blankets, confirm receipt, review Household 001 and choose Plan volunteer visits. Check safety and capacity before approval. Close link 0–1 and review again. This browser uses SQLite independently of SAM. Keep the server on loopback and use synthetic records only.
 
 The public build starts on the Lucknow practice grid. A [smaller Delhi road database](data/README.md) is included. The historical full extract and flood raster are excluded. [Asset boundaries and acquisition](evidence/release44.md) explain why the historic graph cannot be reproduced exactly. Road data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Install dependencies upstream. Preserve the generated THIRD-PARTY.txt with the web build. [Notices](docs/ATTRIBUTION.md)
 
