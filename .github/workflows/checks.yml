@@ -1,4 +1,4 @@
-name: Local contracts
+name: WarningLoop verification
 on:
   push:
   pull_request:
@@ -30,7 +30,11 @@ jobs:
       - run: node frontend/poll.test.mjs
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
-      - run: test -s frontend/dist/THIRD-PARTY.txt
+      - name: Check distribution notices and attribution
+        run: |
+          test -s frontend/dist/THIRD-PARTY.txt
+          test -s docs/ATTRIBUTION.md
+          grep -qi 'OpenStreetMap' data/README.md
       - run: npm --prefix frontend audit --audit-level=high
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests.public_browser
