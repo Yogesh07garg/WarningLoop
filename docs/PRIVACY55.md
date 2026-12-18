@@ -1,5 +1,7 @@
 # Proposed private release procedure · no execution authorized
 
+**Superseded by release 56.** Preserve the original history. The procedure below assumes an earlier tip and a single identity. Its inventory predates the no-reply commits. Do not use it for the current release.
+
 [Scope and provenance](RELEASE53.md). Keep the original private and unchanged. Verify the supplied address 179332552+Yogesh07garg@users.noreply.github.com in the participant's GitHub email settings. Review evidence/private/redactions54.json privately, including all 17 blob IDs and counts. Confirm the event permits privacy-only rewriting. Get explicit permission for this exact rewrite and the original main SHA first. A later approval covers publication and verification Actions. No deployment or submission.
 
 ## Only after rewrite permission

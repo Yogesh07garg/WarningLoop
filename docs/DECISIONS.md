@@ -38,3 +38,7 @@ The participant selected SAM and DynamoDB Local as the final execution mode. Thi
 ## 18 December · release 53
 
 The participant's chronology requirement supersedes the earlier single-snapshot publication proposal. Preserve the private repository and fallback-a442737. Use the review process in RELEASE53.md. No rewrite or push authorized. The ODbL subset supersedes the grid-only recording restriction for this specific bundled file. Original full Delhi and flood inputs remain excluded. Benchmarks retain their original digests. Keep the phone fault injector on 8091 and unified SAM on 8092. A local submission path leaves hosted contracts unchanged.
+
+## 18 December · release 56
+
+The participant prefers unmodified history. This supersedes the redaction prerequisite in READY54 and PRIVACY55. Use the supplied no-reply address for new project commits. Historical paths include an account folder, project, Python and sandbox temporary directories. No credential identified in those paths. Historical email exposure still requires explicit participant consent. Keep the repository private pending that decision and separate authorization for the exact release and verification Actions. If exposure is declined, pause publication for a new decision.

@@ -6,6 +6,23 @@
 
 **Start here** · [Browser → SAM Local → DynamoDB Local](evidence/integration53.md). After setup run `pwsh -NoProfile -File scripts/sam-web.ps1` and open http://127.0.0.1:8092. Choose Delhi road drill and use separate tabs for each role. Synthetic identities and direct worker invocation. Keep the attribution visible.
 
+### First launch on Windows
+
+Use Python 3.12, Node 24, PowerShell 7 and Docker Desktop with Linux containers. Run from the repository root with internet access for dependencies. Leave hosted settings and WARNINGLOOP_OSM unset. No AWS account is needed for this local path.
+
+~~~powershell
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+npm.cmd --prefix frontend ci
+py -3.12 -m venv .local/sam42
+.local/sam42/Scripts/python -m pip install aws-sam-cli==1.175.0
+docker build -f infra/Dockerfile -t warningloop:verified-base .
+docker pull amazon/dynamodb-local:latest
+pwsh -NoProfile -File scripts/sam-web.ps1
+~~~
+
+Wait for Uvicorn before opening the browser. If the default ports are occupied, append `-Alternate` and use http://127.0.0.1:8093. Start each disposable database session in a fresh browser profile. Finish or reconcile pending work before stopping the launcher. The launcher removes its local database on exit. For an automated Edge check add `-Rehearse` instead of interacting with the drill. See [release checks and limitations](evidence/release56.md).
+
 ## Fallbacks
 
 1. **AWS execution** · Follow [SAM setup](evidence/sam43.md) with Python 3.12, Docker Desktop Linux containers and PowerShell 7. Run `pwsh -NoProfile -File scripts/local-trial.ps1`. Look for LOCAL DRILL, validated revisions 5 and 8, then RESTORED in a second Lambda container. DynamoDB Local retains the state between invocations and is removed on exit. Identity and queue events use test fixtures. No managed deployment.

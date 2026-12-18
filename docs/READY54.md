@@ -12,7 +12,7 @@
 ## Participant gates
 
 - [ ] Confirm team check-in, enrollment verification (permitted after submission), eligibility and rights. Confirm form deadline before the advertised Sunday 20 December 2026 midnight IST close. Finish early.
-- [ ] Approve private redactions, verify mapped history, then separately authorize public GitHub release. Check signed-out clone, notices, Actions run and README. See [privacy and verification commands](PRIVACY55.md).
+- [ ] Review historical email exposure and local paths. Preserve history by default. Approve the exact tip, destination, visibility and verification Actions separately before publication. Check signed-out clone, notices, Actions run and README. See [current decision](DECISIONS.md).
 - [ ] Review short writeup below, video and links. Submit once per team only after explicit authorization. Retain confirmation.
 
 During a winter warning, a family can receive a message and still need blankets. WarningLoop keeps those requests open, ranks follow-ups and shows which visits cannot fit. A separate validator checks the schedule before a coordinator approves it. When a road closes or a volunteer withdraws, the coordinator can review a replacement. In a separate Motorola SQLite drill, receipts rose from 56 to 57 after reconnection and role reselection. One blanket request remained open. Our synthetic Delhi drill runs from the browser through AWS SAM Local to DynamoDB Local. Identity and queue delivery are simulated. Travel estimates omit turn restrictions and live traffic. No managed deployment or emergency dispatch. ChatGPT supervised development and OpenAI Codex assisted with implementation, testing and documentation. Road data © OpenStreetMap contributors, ODbL.

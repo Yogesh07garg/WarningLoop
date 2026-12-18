@@ -183,3 +183,7 @@ Fallback branch fallback-a442737. Roads 9d623e3, integrated browser 7682d58. [Ru
 ## Final54 · 18 December 2026
 
 UI be5ad3a, verification-only workflow c74755c. [SAM54, Browser54, Source54, Scan54 and failures](../evidence/final54.md). F09–11 and F15–16 await device or language evidence, F29 awaits independent reproduction and release review. F17 deferred. Original mandatory 8 PASS, 19 PARTIAL, 0 FAIL. Next [participant checklist](READY54.md). No deployment, publication or repeat send.
+
+## Release56 · 18 December 2026
+
+From fdb5f0c, dc67037 improved F01 preview recovery, F09 cache freshness, F11 stop feedback and F23 empty/error states. dcd7e4d covered F19, F22 and F28 local transport failure, cache safety and diagnostic IDs. F27 and F29 gained archive verification and CI checks. [Tests, logs, limitations and next actions](../evidence/release56.md). Original mandatory 8 PASS, 19 PARTIAL, 0 FAIL. F10 and F16 need physical checks. F04, F15, F18 and F29 need independent reviewers. F17 stays private. Hosted contracts remain open. Next run [Motorola](MOTOROLA.md), review safety manually and obtain the [release decisions](DECISIONS.md). OpenAI Codex assisted. No publication or video work.
