@@ -42,3 +42,9 @@ The participant's chronology requirement supersedes the earlier single-snapshot 
 ## 18 December · release 56
 
 The participant prefers unmodified history. This supersedes the redaction prerequisite in READY54 and PRIVACY55. Use the supplied no-reply address for new project commits. Historical paths include an account folder, project, Python and sandbox temporary directories. No credential identified in those paths. Historical email exposure still requires explicit participant consent. Keep the repository private pending that decision and separate authorization for the exact release and verification Actions. If exposure is declined, pause publication for a new decision.
+
+## Experience57 · 18 December 2026
+
+The participant explicitly authorized the optional guided assistant before all mandatory gates closed. This supersedes the sequencing sentence in FEATURE_SPEC F30. Keep the original acceptance criteria, read-only scope and separate status. No inference service, model download, new entitlement, external call or new data store. Existing dependencies provide no local language model. Workflow guidance is English only. A role snapshot can be out of date between polls. The assistant cannot verify real conditions. Do not present it as AI or rely on it to authorize work.
+
+Original rollback tag rollback-df99b69. Use the existing synthetic identity flow including the backup volunteer. No deployment, publication, video or additional provider send. OpenAI Codex assisted with implementation and test analysis.

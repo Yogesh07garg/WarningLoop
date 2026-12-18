@@ -5,11 +5,15 @@ import { api } from "./identity";
 import "leaflet/dist/leaflet.css";
 type Pair = [number, number];
 export function Roads({
+  selection,
+  selectPoint,
   roadToken,
   token,
   points,
   lines,
 }: {
+  selection: string;
+  selectPoint: (id: string) => void;
   token?: string;
   points: { point?: Pair; id: number }[];
   lines: { path: Pair[]; worker: number }[];
@@ -50,7 +54,7 @@ export function Roads({
     }
   }
   const ref = useRef<HTMLDivElement>(null);
-  const [selection, selectPoint] = useState("");
+
   const [groupNearby, setGrouping] = useState(true);
   const clustered = groupNearby && points.length >= 250 && !selection;
   const viewport = useRef<{ center: L.LatLng; zoom: number } | null>(null);
@@ -58,7 +62,7 @@ export function Roads({
   const markers = useRef(new Map<string, L.CircleMarker>());
   const view = useRef<L.Map | null>(null);
   const selected = points.find((p) => String(p.id) === selection && p.point);
-  const code = (id: number) => "H-" + String(id + 1).padStart(3, "0");
+  const code = (id: number) => "Household " + String(id + 1).padStart(3, "0");
   const key = JSON.stringify([
     points.map((p) => [p.id, p.point]),
     lines,
@@ -151,8 +155,8 @@ export function Roads({
     lines.forEach((line) =>
       L.polyline(line.path, {
         interactive: false,
-        weight: 4,
-        opacity: 1,
+        weight: 4.5,
+        opacity: 0.93,
         color: line.worker ? "#732d91" : "#064da1",
         dashArray: line.worker ? "8 5" : undefined,
         className: "route-worker-" + line.worker,
@@ -174,6 +178,9 @@ export function Roads({
     else fit.current();
     map.on("moveend", () => {
       viewport.current = { center: map.getCenter(), zoom: map.getZoom() };
+    });
+    map.on("resize", () => {
+      fit.current();
     });
     draw();
     if (clustered) map.on("zoomend", draw);
@@ -200,10 +207,26 @@ export function Roads({
       return;
     }
     view.current?.panTo(marker.getLatLng(), { animate: false });
-    marker.setRadius(9).bringToFront().openTooltip();
+    const row = document.querySelector<HTMLElement>(
+      '[data-household="' + selection + '"]',
+    );
+    if (
+      row &&
+      row.parentElement &&
+      row.parentElement.scrollHeight > row.parentElement.clientHeight
+    )
+      row.parentElement.scrollTop = row.offsetTop - 115;
+    marker
+      .setStyle({ color: "#102944", weight: 3, fillColor: "#ffe070" })
+      .setRadius(9)
+      .bringToFront()
+      .openTooltip();
     return () => {
       marker.closeTooltip();
-      if (view.current?.hasLayer(marker)) marker.setRadius(3.5);
+      if (view.current?.hasLayer(marker))
+        marker
+          .setStyle({ color: "#9b4800", weight: 1, fillColor: "#ed902c" })
+          .setRadius(3.5);
     };
   }, [selection, key, layer, clustered]);
   return (
@@ -437,7 +460,7 @@ export function GPS({ token, version }: { token?: string; version: number }) {
     };
   }, [active]);
   return (
-    <article>
+    <article id="location" tabIndex={-1}>
       <h2>Foreground GPS check</h2>
       {active && token && (
         <button onClick={share}>

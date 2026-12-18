@@ -1,3 +1,5 @@
+import { Guide } from "./Guide";
+import { HandHeart, CheckCircle2, ArrowUpRight, Clock3 } from "lucide-react";
 import { useSpeech } from "./speech";
 import { Evidence } from "./Evidence";
 import { GPS, Roads, Source, Notices } from "./Tools";
@@ -86,7 +88,7 @@ type State = {
   timeline?: { minute: number; events: string[] }[];
 };
 import { api, callback, hosted, signIn, signOut } from "./identity";
-const label = (id: number) => "H-" + String(id + 1).padStart(3, "0");
+const label = (id: number) => "Household " + String(id + 1).padStart(3, "0");
 const time = (seconds: number) =>
   String(18 + Math.floor(seconds / 3600)).padStart(2, "0") +
   ":" +
@@ -259,39 +261,114 @@ function App() {
       </header>
       {!token ? (
         <main className="entry">
-          <Snowflake size={46} />
-          <small>NORTHERN INDIA / WINTER EXERCISE</small>
-          <h1>Cold-wave outreach</h1>
+          <div className="hero">
+            <svg viewBox="0 0 450 270" aria-hidden="true">
+              <circle cx="278" cy="119" r="96" fill="#183d55" />
+              <circle cx="278" cy="119" r="71" fill="#215067" />
+              <circle cx="278" cy="119" r="45" fill="#276678" />
+              <path
+                fill="#93ecdf"
+                d="M0 228L125 148 180 181 276 91 450 202V270H0Z"
+              />
+              <path
+                fill="#37778a"
+                d="M0 240L125 159 180 192 276 102 450 213V270H0Z"
+              />
+              <path fill="#102f48" d="M0 231Q124 178 225 213T450 187V270H0Z" />
+              {[90, 195, 336].map((x, i) => (
+                <g
+                  key={x}
+                  transform={"translate(" + x + " " + [173, 191, 155][i] + ")"}
+                >
+                  <path d="M0 0l32 -26 32 26v47H0Z" fill="#204963" />
+                  <path
+                    d="M-7 3L32 -30 71 3"
+                    fill="none"
+                    stroke="#e6f7ff"
+                    strokeWidth="7"
+                  />
+                  <path fill="#ffd287" d="M10 10h14v15H10zm27 0h16v37H37z" />
+                </g>
+              ))}
+              <path
+                d="M40 249Q126 202 221 247T377 218"
+                stroke="#86f1df"
+                strokeDasharray="6 6"
+                strokeWidth="3"
+                fill="none"
+              />
+              {Array.from({ length: 32 }, (_, i) => (
+                <circle
+                  key={i}
+                  cx={(i * 83) % 440}
+                  cy={(i * 47) % 141}
+                  r={(i % 3) + 1}
+                  fill="white"
+                />
+              ))}
+            </svg>
+            <small>
+              <Snowflake /> Northern India · Synthetic winter exercise
+            </small>
+            <h1>
+              Every warning.
+              <br />
+              <em>Every household.</em>
+            </h1>
+            <p>
+              Receiving a warning is only the first step. Follow requests for
+              help through to the next approved visit.
+            </p>
+          </div>
+          <h2>Choose your role</h2>
+          {hosted ? (
+            <>
+              <p>
+                Hosted practice · Delhi routing requires the verified road
+                asset. Source preview samples one CAP message. External delivery
+                is unavailable.
+              </p>
+              <button
+                onClick={() => signIn().catch((e) => setError(describe(e)))}
+              >
+                Sign in for the hosted drill
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="roles">
+                {["coordinator", "household", "volunteer"].map((role, i) => (
+                  <button key={role} onClick={() => enter(role)}>
+                    {[<RadioTower />, <Home />, <Footprints />][i]}
+                    <span>
+                      <strong>{role}</strong>
+                      {
+                        [
+                          "Review requests and plan visits",
+                          "Read the warning and ask for help",
+                          "Check approved visits and report contact",
+                        ][i]
+                      }
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+              </div>
+              <button className="backup" onClick={() => enter("backup")}>
+                Volunteer 02
+              </button>{" "}
+              · Backup role in a second tab
+            </>
+          )}
           <p>
-            {hosted
-              ? "Hosted practice · Delhi routing requires the verified road asset. Source preview samples one CAP message. External delivery is unavailable."
-              : "Who received the warning? Who still needs blankets? Choose a role and open another tab to follow the same drill."}{" "}
-            All households are synthetic. No messages or volunteers will be
-            sent.
+            Cold-wave outreach · All households are synthetic. No messages or
+            volunteers will be sent.
           </p>
           <p>
             {navigator.onLine
               ? "Reopening offline? Reconnect and choose the same role to recover saved actions. Keep site data."
               : reconnect}
           </p>
-          <div className="flex gap-3 flex-wrap">
-            {hosted ? (
-              <button
-                onClick={() => signIn().catch((e) => setError(describe(e)))}
-              >
-                Sign in for the hosted drill
-              </button>
-            ) : (
-              ["coordinator", "household", "volunteer", "backup"].map(
-                (role, i) => (
-                  <button key={role} onClick={() => enter(role)}>
-                    {[<RadioTower />, <Home />, <Footprints />][i]}
-                    {role === "backup" ? "Volunteer 02" : role}
-                  </button>
-                ),
-              )
-            )}
-          </div>
           <p role="alert">{error}</p>
         </main>
       ) : (
@@ -313,11 +390,33 @@ function Dashboard({ token }: { token: string }) {
 
   const role = sessionStorage.getItem("drillRole") || "";
   const [items, list] = useState<Awaited<ReturnType<typeof pending>>>([]);
+  const [explained, explain] = useState<number>();
+  useEffect(() => {
+    document.body.classList.toggle("operations", s?.role === "coordinator");
+    return () => document.body.classList.remove("operations");
+  }, [s?.role]);
+  const [selection, selectPoint] = useState("");
+  const lastPlan = useRef<string | undefined>(undefined);
+  const [change, setChange] = useState("");
   const latest = useRef(0);
   const inboxTag = useRef("");
   function apply(r: { data: State; version: number }) {
     if (r.version >= latest.current) {
       latest.current = r.version;
+      const data = r.data;
+      if (data.role === "volunteer" || data.role === "backup") {
+        const plan = data.approved
+          ? data.route.map((l) => l.id + "@" + l.finish).join(",")
+          : "";
+        if (lastPlan.current !== undefined && plan !== lastPlan.current) {
+          setChange(
+            plan
+              ? "Approved itinerary updated. Check your next stop and time."
+              : "No active approved stops. Wait for a new assignment before starting a visit.",
+          );
+        }
+        lastPlan.current = plan;
+      }
       setState(r.data);
       setVersion(r.version);
     }
@@ -536,6 +635,31 @@ function Dashboard({ token }: { token: string }) {
     h = rows[0],
     ack = rows.filter((r) => r.ack).length,
     help = rows.filter((r) => r.help.length).length;
+  const visible = rows
+    .filter(
+      (r) =>
+        filter === "All" ||
+        (filter === "Help"
+          ? r.help.length
+          : filter === "Unconfirmed"
+            ? !r.ack
+            : r.pending),
+    )
+    .sort(
+      (a, b) =>
+        Number(!!b.help.length) - Number(!!a.help.length) || b.score - a.score,
+    );
+  const chosen = visible.find((r) => String(r.id) === selection) ?? visible[0];
+  const jump = (name: string) => {
+    setFilter(name);
+    selectPoint("");
+    const list = document.getElementById("outreach");
+    if (list) {
+      list.scrollTop = 0;
+      list.focus();
+      list.scrollIntoView({ block: "start" });
+    }
+  };
   return (
     <main className={s.role === "coordinator" ? "console" : "personal"}>
       {s.role === "coordinator" && (
@@ -571,7 +695,111 @@ function Dashboard({ token }: { token: string }) {
           ))}
         </nav>
       )}
-      <small id="overview">
+      {import.meta.env.VITE_GUIDE !== "off" &&
+        !new URLSearchParams(location.search).has("noGuide") && (
+          <Guide
+            role={s.role}
+            stale={!!error || !!items.length || !navigator.onLine}
+            topics={
+              s.role === "coordinator"
+                ? [
+                    [
+                      "Who needs help first?",
+                      /help first|how many households|needs? (help|assistance)/i,
+                      (help === 1
+                        ? "1 household has an open request. "
+                        : help + " households have open requests. ") +
+                        (help
+                          ? "First by score · " +
+                            label(
+                              rows
+                                .filter((r) => r.help.length)
+                                .sort((a, b) => b.score - a.score)[0].id,
+                            )
+                          : "Check unconfirmed receipts."),
+                      "outreach",
+                    ],
+                    [
+                      "Why this priority?",
+                      /priorit|score/i,
+                      chosen
+                        ? label(chosen.id) +
+                          " · " +
+                          chosen.score +
+                          " points · " +
+                          chosen.reasons.join(", ") +
+                          ". Open requests appear first."
+                        : "No household in this view.",
+                      "outreach",
+                    ],
+                    [
+                      "Explain the volunteer plan",
+                      /volunteer plan|current plan|explain.+route/i,
+                      s.route.length +
+                        " stops · " +
+                        (s.approved
+                          ? "approved for the exercise"
+                          : "approval required") +
+                        ". Check outstanding requests and route restrictions.",
+                      "routes",
+                    ],
+                    [
+                      "What should I do next?",
+                      /do next|next step/i,
+                      "Review open requests, availability and restrictions. Check the proposed visits and safety conditions before approval.",
+                      "controls",
+                    ],
+                  ]
+                : s.role === "household"
+                  ? [
+                      [
+                        "How do I request blankets?",
+                        /blanket|request help/i,
+                        "Choose Blankets and press Request help. Check Open requests for confirmation.",
+                        "assistance",
+                      ],
+                      [
+                        "What does confirming receipt mean?",
+                        /receipt|confirm/i,
+                        "It records that you received the warning. It does not establish safety or close requests.",
+                        "receipt",
+                      ],
+                      [
+                        "Can I work offline?",
+                        /sync|offline|waiting/i,
+                        "Saved changes wait on this device. Reconnect in the same role and check for conflicts before resubmitting.",
+                        "overview",
+                      ],
+                    ]
+                  : [
+                      [
+                        "What is my next approved visit?",
+                        /next (approved )?(stop|visit)|my (approved )?(visit|assignment)/i,
+                        s.approved && h && s.route.length
+                          ? label(h.id) +
+                            " · modeled arrival " +
+                            time(s.route[0].finish - 180) +
+                            " IST. Check approval again before starting."
+                          : "No approved visit is visible.",
+                        "routes",
+                      ],
+                      [
+                        "Why did my assignment change?",
+                        /assignment change|blocked|road closure/i,
+                        "Road restrictions or availability can affect plans. The cause may be unknown. Check the latest approval with the coordinator.",
+                        "routes",
+                      ],
+                      [
+                        "How do I stop location sharing?",
+                        /location|gps|sharing/i,
+                        "Choose Stop GPS when active. Check the status for confirmation of removal.",
+                        "location",
+                      ],
+                    ]
+            }
+          />
+        )}
+      <small tabIndex={-1} id="overview">
         {s.role} / {time(s.clock)} IST · DRILL CLOCK /{" "}
         {error
           ? error.startsWith("Updates paused")
@@ -627,8 +855,13 @@ function Dashboard({ token }: { token: string }) {
       )}
       {items.map(({ key, op }) => (
         <article key={String(key)}>
-          Pending · {op.action} · {JSON.parse(op.body).category} · revision{" "}
-          {op.version}
+          Changes waiting to sync ·{" "}
+          {op.action === "help"
+            ? "help request"
+            : op.action === "ack"
+              ? "receipt"
+              : op.action}{" "}
+          · {JSON.parse(op.body).category} · revision {op.version}
           {op.conflict && (
             <>
               <p>
@@ -644,7 +877,7 @@ function Dashboard({ token }: { token: string }) {
                   }
                 }}
               >
-                Discard conflict
+                Discard outdated request
               </button>
             </>
           )}
@@ -658,7 +891,7 @@ function Dashboard({ token }: { token: string }) {
         }
       >
         {s.role === "household" ? (
-          <article>
+          <article className="inbox">
             <h2>{label(h.id)} · Warning inbox</h2>
             <select
               aria-label="Drill transcript language"
@@ -685,29 +918,41 @@ function Dashboard({ token }: { token: string }) {
                 <span role="status">{message}</span>
               </div>
             )}
-            <section className="receipt">
+            <section id="receipt" tabIndex={-1} className="receipt">
               <h2>Did you get this warning?</h2>
               <p>Confirming receipt keeps your requests open.</p>
               {h.ack ? (
-                <strong>Receipt confirmed</strong>
+                <strong className="confirmed">
+                  <CheckCircle2 />
+                  Receipt confirmed
+                </strong>
               ) : (
                 <button className="primary" onClick={() => send("ack")}>
                   Confirm receipt
                 </button>
               )}
             </section>
-            <section className="assistance">
+            <section id="assistance" tabIndex={-1} className="assistance">
               <h2>Request assistance</h2>
+              <div className="choices">
+                {s.categories.map((c) => (
+                  <button
+                    key={c}
+                    aria-pressed={category === c}
+                    onClick={() => setCategory(c)}
+                  >
+                    <HandHeart size={20} />
+                    {c}
+                  </button>
+                ))}
+              </div>
               <div className="flex flex-wrap gap-3">
-                <select
-                  aria-label="Assistance type"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  {s.categories.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                <strong>
+                  {category}
+                  {h.help.includes(category)
+                    ? " · Request recorded"
+                    : " · Selected"}
+                </strong>
                 {!h.help.includes(category) && (
                   <button
                     className="primary"
@@ -744,11 +989,22 @@ function Dashboard({ token }: { token: string }) {
                   ].map(([title, value]) => (
                     <article key={title}>
                       {title}
-                      <strong>{value}</strong>
+                      <strong key={String(value)}>{value}</strong>
                     </article>
                   ))}
                 </div>
-                <article id="controls" className="controls">
+                <div className="quick">
+                  <button onClick={() => jump("Help")}>
+                    <HandHeart />
+                    Open requests · {help}
+                  </button>
+                  <button onClick={() => jump("Unconfirmed")}>
+                    <Clock3 />
+                    Unconfirmed · {rows.length - ack}
+                  </button>
+                  <a href="#routes">Review routes →</a>
+                </div>
+                <article tabIndex={-1} id="controls" className="controls">
                   <h2>Outreach controls</h2>
                   <p>
                     Reported contact ·{" "}
@@ -809,9 +1065,10 @@ function Dashboard({ token }: { token: string }) {
                   {s.scenario && (
                     <div>
                       <p>
-                        Use Advance 5 min to step through 30 minutes. Synthetic
-                        receipts exclude H-001. Winter scoring is unvalidated
-                        for other hazards. No provider sends.
+                        Use Advance exercise time · 5 min to step through 30
+                        minutes. Synthetic receipts exclude Household 001.
+                        Winter scoring is unvalidated for other hazards. No
+                        provider sends.
                       </p>
                       <ol>
                         {s.timeline?.map((t) => (
@@ -878,7 +1135,7 @@ function Dashboard({ token }: { token: string }) {
                       </>
                     )}
                     <button className="primary" onClick={() => send("plan")}>
-                      Build proposal
+                      Plan volunteer visits
                     </button>
                     {s.edges && !s.closed && !s.window && (
                       <form
@@ -1012,7 +1269,7 @@ function Dashboard({ token }: { token: string }) {
                       </button>
                     )}
                     <button onClick={() => send("advance")}>
-                      Advance 5 min
+                      Advance exercise time · 5 min
                     </button>
                     <button
                       onClick={() => {
@@ -1030,16 +1287,27 @@ function Dashboard({ token }: { token: string }) {
                 </article>
               </>
             ) : (
-              <article>
+              <article className="availability">
+                {change && !error && <p role="status">{change}</p>}
+                <a href="#location">Location controls ↓</a>
                 <button disabled={!!error} onClick={() => send("availability")}>
                   Mark {s.available ? "unavailable" : "available"}
                 </button>
               </article>
             )}
-            <article id="routes">
+            <article tabIndex={-1} id="routes">
               {(s.role === "volunteer" || s.role === "backup") && h && (
                 <>
-                  <h2 className="next">
+                  <small>
+                    {s.role === "backup" ? "Volunteer 02" : "Volunteer 01"} ·{" "}
+                    {s.route.length} stops on this route ·{" "}
+                    {error
+                      ? "Verify approval"
+                      : s.approved
+                        ? "Approved visits"
+                        : "Await review"}
+                  </small>
+                  <h2 key={h.id} className="next">
                     {error ? "Last saved visit" : "Next"} · {label(h.id)}
                   </h2>
                   <div className="visit">
@@ -1061,7 +1329,7 @@ function Dashboard({ token }: { token: string }) {
                   <div className="flex flex-wrap gap-2">
                     {s.started == null ? (
                       <button
-                        disabled={!!error}
+                        disabled={!!error || !s.approved}
                         className="primary"
                         onClick={() => send("start", h.id)}
                       >
@@ -1072,7 +1340,7 @@ function Dashboard({ token }: { token: string }) {
                         <strong>In progress</strong>
                         {s.route[0]?.path.length > 1 && (
                           <button
-                            disabled={!!error}
+                            disabled={!!error || !s.approved}
                             onClick={() => send("move", h.id)}
                           >
                             {s.transit
@@ -1119,12 +1387,17 @@ function Dashboard({ token }: { token: string }) {
                 · 3 minutes per stop · No navigation or dispatch
               </p>
               {s.summary && (
-                <p>
-                  {s.summary.engine} · {s.summary.unassigned.length} unassigned
-                  · {s.summary.urgent_unassigned.length} open requests
-                  unassigned · {s.summary.churn[0]} volunteer switches /{" "}
-                  {s.summary.churn[1]} sequence changes
-                </p>
+                <details>
+                  <summary>
+                    Plan details · {s.summary.churn[0]} volunteer switches
+                  </summary>
+                  <p>
+                    {s.summary.engine} · {s.summary.unassigned.length}{" "}
+                    unassigned · {s.summary.urgent_unassigned.length} open
+                    requests unassigned · {s.summary.churn[0]} volunteer
+                    switches / {s.summary.churn[1]} sequence changes
+                  </p>
+                </details>
               )}
               {s.paused && s.role === "coordinator" && (
                 <button
@@ -1160,13 +1433,9 @@ function Dashboard({ token }: { token: string }) {
                       ? token
                       : undefined
                   }
-                  points={rows.filter(
-                    (r) =>
-                      s.role === "volunteer" ||
-                      s.role === "backup" ||
-                      filter === "All" ||
-                      (filter === "Help" ? r.help.length : r.pending),
-                  )}
+                  selection={selection}
+                  selectPoint={selectPoint}
+                  points={s.role === "coordinator" ? visible : rows}
                   lines={s.route.flatMap((l) =>
                     l.geometry
                       ? [{ path: l.geometry, worker: l.worker ?? 0 }]
@@ -1177,7 +1446,7 @@ function Dashboard({ token }: { token: string }) {
               {!s.route.length
                 ? "No current stops. Check availability and deadlines."
                 : s.route.map((l, index) => (
-                    <p className="leg" key={l.id}>
+                    <p className="leg" key={l.id + "-" + l.finish}>
                       <strong>
                         {s.role !== "coordinator" &&
                           (index === 0
@@ -1194,77 +1463,142 @@ function Dashboard({ token }: { token: string }) {
                       {time(l.finish - 180)}
                     </p>
                   ))}
-              {s.route.length > 0 && !s.approved && (
-                <button
-                  onClick={() =>
-                    confirm(
-                      "Have you reviewed the exercise route, safety and volunteer availability?",
-                    ) && send("approve", 0, "", true)
-                  }
-                >
-                  Approve exercise
-                </button>
-              )}
+              {s.role === "coordinator" &&
+                s.route.length > 0 &&
+                !s.approved && (
+                  <button
+                    onClick={() =>
+                      confirm(
+                        "Have you reviewed the exercise route, safety and volunteer availability?",
+                      ) && send("approve", 0, "", true)
+                    }
+                  >
+                    Review and approve assignments
+                  </button>
+                )}
             </article>
             {s.role === "coordinator" && (
-              <article id="outreach" className="queue">
-                <h2>Outreach queue</h2>
+              <article
+                tabIndex={-1}
+                id="outreach"
+                className={visible.length > 200 ? "queue large" : "queue"}
+              >
+                <h2>Needs your attention</h2>
+                <p>
+                  {visible.length} households · Open requests first, then
+                  priority score
+                </p>
                 <select
                   aria-label="Filter households"
                   value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
+                  onChange={(e) => {
+                    selectPoint("");
+                    setFilter(e.target.value);
+                  }}
                 >
                   <option>Outstanding</option>
                   <option>All</option>
                   <option>Help</option>
+                  <option>Unconfirmed</option>
                 </select>
-                {!rows.some(
-                  (r) =>
-                    filter === "All" ||
-                    (filter === "Help" ? r.help.length : r.pending),
-                ) && <p>No households match this filter.</p>}
-                {rows
-                  .filter(
-                    (r) =>
-                      filter === "All" ||
-                      (filter === "Help" ? r.help.length : r.pending),
-                  )
-                  .sort(
-                    (a, b) =>
-                      Number(!!b.help.length) - Number(!!a.help.length) ||
-                      b.score - a.score,
-                  )
-                  .map((r) => (
-                    <section data-household={r.id} key={r.id}>
-                      <strong>
-                        {label(r.id)} · {r.ack ? "Received" : "Unconfirmed"} ·
-                        Due {time(r.deadline)}
-                      </strong>
-                      <div>Contact · {r.contact}</div>
-                      {s.summary?.reasons?.[r.id] && (
-                        <p>Unassigned / {s.summary.reasons[r.id]}</p>
-                      )}
-                      <div>
-                        <strong>Priority {r.score}</strong> ·{" "}
-                        {r.help.length ? "Open assistance first · " : ""}{" "}
-                        {r.reasons.join(" / ")}
-                      </div>
-                      {r.help.map((c) => (
+                {!visible.length && <p>No households match this filter.</p>}
+                {visible.map((r) => (
+                  <section
+                    data-household={r.id}
+                    id={"detail-" + r.id}
+                    tabIndex={-1}
+                    key={r.id}
+                    className={selection === String(r.id) ? "picked" : ""}
+                  >
+                    {r.help.length > 0 && (
+                      <span className="priority">Help requested</span>
+                    )}
+                    {visible.length > 200 && selection !== String(r.id) ? (
+                      <>
+                        <a
+                          className="compact"
+                          href={"#detail-" + r.id}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            selectPoint(String(r.id));
+                            requestAnimationFrame(() =>
+                              document
+                                .getElementById("detail-" + r.id)
+                                ?.focus(),
+                            );
+                          }}
+                        >
+                          {label(r.id) +
+                            " · " +
+                            (r.ack ? "Received" : "Unconfirmed") +
+                            " · Due " +
+                            time(r.deadline) +
+                            " · Contact " +
+                            r.contact +
+                            " · View details"}
+                        </a>
+                        {s.summary?.reasons?.[r.id] && (
+                          <p>Unassigned / {s.summary.reasons[r.id]}</p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <strong>
+                          {label(r.id)} · {r.ack ? "Received" : "Unconfirmed"} ·
+                          Due {time(r.deadline)}
+                        </strong>
+                        <div>Contact · {r.contact}</div>
+                        {s.roads && (
+                          <button
+                            className="locate"
+                            onClick={() => {
+                              selectPoint(String(r.id));
+                              document
+                                .querySelector(".road-map")
+                                ?.scrollIntoView({ block: "center" });
+                            }}
+                          >
+                            Show on map
+                          </button>
+                        )}
+                        {s.summary?.reasons?.[r.id] && (
+                          <p>Unassigned / {s.summary.reasons[r.id]}</p>
+                        )}
                         <button
-                          key={c}
+                          className="why"
+                          aria-expanded={explained === r.id}
                           onClick={() =>
-                            confirm(
-                              "Was " +
-                                c +
-                                " actually reported fulfilled in this drill?",
-                            ) && send("fulfill", r.id, c, true)
+                            explain(explained === r.id ? undefined : r.id)
                           }
                         >
-                          {c} · Record fulfillment
+                          Why this priority?
                         </button>
-                      ))}
-                    </section>
-                  ))}
+                        {explained === r.id && (
+                          <div>
+                            H-{String(r.id + 1).padStart(3, "0")} ·{" "}
+                            <strong>Priority {r.score}</strong> ·{" "}
+                            {r.help.length ? "Open assistance first · " : ""}
+                            {r.reasons.join(" / ")}
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {r.help.map((c) => (
+                      <button
+                        key={c}
+                        onClick={() =>
+                          confirm(
+                            "Was " +
+                              c +
+                              " actually reported fulfilled in this drill?",
+                          ) && send("fulfill", r.id, c, true)
+                        }
+                      >
+                        {c} · Confirm help was provided
+                      </button>
+                    ))}
+                  </section>
+                ))}
               </article>
             )}
           </>

@@ -656,3 +656,583 @@ select[aria-label="Drill transcript language"] {
 .map-controls {
   margin-block: 10px;
 }
+
+/* Winter field guide */
+body {
+  background: #eef3f7;
+  color: #112b43;
+}
+header {
+  background: #091e34;
+  min-height: 68px;
+}
+header strong svg {
+  color: #65e4cf;
+}
+header b,
+.priority {
+  border-radius: 30px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: #ffebc2;
+  color: #74420b;
+}
+body:not(.operations) {
+  background: #f6f9fb;
+}
+.entry {
+  max-width: 1120px;
+  margin-top: 4vh;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #0d2943;
+  color: white;
+  padding: clamp(22px, 4vw, 54px);
+}
+.hero svg[viewBox="0 0 450 270"] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 49%;
+  z-index: -1;
+}
+.hero small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #bcece6;
+  margin: 0 0 22px;
+}
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 4.7rem);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+}
+.hero em {
+  font-style: normal;
+  color: #7be8d7;
+}
+.hero p {
+  max-width: 50%;
+  margin: 20px 0 0;
+  font-size: 1.12rem;
+  color: #dbebf8;
+}
+.entry h2 {
+  margin: 24px 0 14px;
+}
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.entry .roles button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+  text-align: left;
+  align-content: start;
+  gap: 16px;
+  border: 1px solid #cfdae2;
+  background: white;
+  color: #476179;
+  padding: 22px;
+  border-radius: 18px;
+  font-weight: 400;
+  box-shadow: 0 6px 18px #122a4108;
+}
+.roles span {
+  grid-column: 1/-1;
+}
+.roles strong {
+  display: block;
+  color: #102b43;
+  text-transform: capitalize;
+  font-size: 1.35rem;
+  margin-bottom: 5px;
+}
+.roles svg:first-child {
+  background: #ddf6f1;
+  color: #00685d;
+  width: 50px;
+  height: 50px;
+  padding: 12px;
+  border-radius: 14px;
+}
+.roles button:nth-child(2) svg:first-child {
+  background: #fff1d6;
+  color: #945306;
+}
+.roles button:last-child svg:first-child {
+  background: #ebeaff;
+  color: #494098;
+}
+.roles svg:last-child {
+  grid-area: 1/2;
+}
+.entry .roles button:hover {
+  border-color: #00736c;
+  box-shadow: 0 10px 24px #12345014;
+}
+.entry .backup {
+  margin-top: 14px;
+  background: transparent;
+  color: #12635d;
+  text-decoration: underline;
+  border: none;
+}
+.entry > p {
+  font-size: 0.93rem;
+  margin: 6px 0;
+  color: #50627a;
+}
+.guide {
+  float: right;
+  margin: 0 0 8px 8px;
+}
+.guide > button {
+  border-radius: 24px;
+  background: #10354e;
+  color: white;
+  border-color: #507892;
+}
+.guide dialog {
+  margin: auto;
+  border: 0;
+  padding: 24px;
+  border-radius: 22px;
+  width: min(94%, 450px);
+  max-height: 90dvh;
+  color: #102c45;
+  box-shadow: 0 18px 70px #00162d40;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #071d34aa;
+}
+.guide dialog button {
+  margin: 4px 0;
+  font-size: 1rem;
+}
+.guide form {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+  align-items: center;
+}
+.guide input {
+  border: 1px solid #7593a0;
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.guide [aria-live]:not(:empty) {
+  background: #e6f8f3;
+  padding: 12px;
+  border-radius: 12px;
+}
+.banner {
+  clear: both;
+  border: none;
+  background: linear-gradient(110deg, #103552, #165365);
+  border-radius: 20px;
+}
+#overview {
+  padding: 9px 0;
+  letter-spacing: 0.07em;
+}
+body.operations {
+  background: #0c2035;
+}
+.console {
+  color: #d9e6f1;
+}
+.console nav {
+  background: #112c46;
+  border: 1px solid #26425b;
+}
+.console nav a {
+  border-radius: 10px;
+}
+.console nav svg {
+  color: #84dfd1;
+  width: 20px;
+}
+.console #overview,
+.console .banner + p {
+  color: #bbd3e2;
+}
+.console article,
+.console #results,
+.console dialog {
+  color: #132f49;
+}
+.console .counts article {
+  background: #15334c;
+  border: 1px solid #2b4962;
+  display: block;
+  color: #d6e4f0;
+  border-radius: 14px;
+}
+.console .counts article strong {
+  color: white;
+  margin-top: 4px;
+}
+.console .counts article:first-child strong {
+  color: #7aebd7;
+}
+.console .counts article:nth-child(2) {
+  background: #45382a;
+  border-color: #886533;
+  color: #ffe1a1;
+}
+.console .counts article:nth-child(2) strong {
+  color: #ffcf77;
+}
+.quick,
+.availability,
+.confirmed {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.quick {
+  grid-column: 1/-1;
+  margin: 10px 0;
+}
+.quick button {
+  background: #163650;
+  color: white;
+  border-color: #52738b;
+}
+.quick a,
+.availability a {
+  color: inherit;
+  text-decoration: underline;
+  padding: 10px;
+}
+.availability {
+  justify-content: space-between;
+}
+.console .queue {
+  position: relative;
+  background: #f4f8fb;
+}
+.queue section {
+  border-radius: 14px;
+  border: 1px solid #d7e3ed;
+  padding: 16px;
+  margin-top: 10px;
+  background: white;
+}
+.queue .picked {
+  border-color: #087870;
+  box-shadow: inset 4px 0 #087870;
+  background: #e4faf5;
+}
+.queue .why {
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+  color: #266166;
+  font-weight: 600;
+}
+.priority {
+  display: block;
+  width: fit-content;
+  padding: 4px 10px;
+  margin-bottom: 10px;
+}
+.locate {
+  float: right;
+  font-size: 0.9rem;
+}
+.queue button:not(.why, .locate, .compact) {
+  clear: both;
+  background: #fff5db;
+  color: #714300;
+  border-color: #d5a650;
+}
+.queue section {
+  display: flow-root;
+}
+.inbox p[lang] {
+  font-size: 1.22rem;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.personal article {
+  border-radius: 20px;
+  box-shadow: 0 9px 28px #0b2e4910;
+}
+.personal .receipt,
+.personal .assistance,
+.visit {
+  padding: 18px;
+  border: none;
+  border-radius: 16px;
+}
+.personal .receipt {
+  background: #def5ee;
+}
+.personal .assistance {
+  background: #fff3da;
+}
+.confirmed {
+  color: #005b50;
+}
+.choices {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.choices button {
+  flex: 1 1 42%;
+  background: white;
+}
+.choices [aria-pressed="true"] {
+  background: #15354e;
+  color: white;
+}
+.personal .leg {
+  position: relative;
+  margin-left: 10px;
+  border-left: 2px solid #279485;
+  padding-left: 22px;
+  background: #f3f8fb;
+  font-size: 1rem;
+}
+.personal .leg:before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 20px;
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px teal;
+  border-radius: 50%;
+  background: teal;
+  width: 14px;
+  height: 14px;
+}
+.personal .leg strong {
+  display: block;
+}
+.personal .visit small {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 1rem;
+}
+.personal .next {
+  font-size: 1.55rem;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.69;
+}
+button:hover:not(:disabled) {
+  box-shadow: 0 3px 10px #081e3420;
+}
+:focus-visible {
+  outline: 3px solid #3384e0;
+  outline-offset: 2px;
+}
+@media (min-width: 960px) {
+  .console #routes {
+    grid-area: 3/1;
+  }
+  .console #controls {
+    grid-area: 4/1;
+  }
+  .console .queue {
+    grid-row: 3/5;
+    max-height: 85vh;
+    position: sticky;
+    top: 12px;
+  }
+  .quick {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .roles {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .entry .roles button {
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    padding: 14px;
+  }
+  .roles span {
+    grid-column: 2;
+  }
+  .roles svg:last-child {
+    grid-area: 1/3;
+  }
+  .roles strong {
+    font-size: 1.1rem;
+  }
+  .hero p {
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .hero svg[viewBox="0 0 450 270"] {
+    opacity: 0.17;
+    width: 78%;
+  }
+  .hero small {
+    font-size: 0.74rem;
+  }
+  .entry {
+    margin-top: 12px;
+  }
+  .guide {
+    float: none;
+    margin: 8px 0;
+  }
+  #overview {
+    margin: 4px 0;
+  }
+  .banner h1 {
+    padding-right: 22px;
+  }
+  .console .counts strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .quick button {
+    width: 100%;
+  }
+}
+@keyframes reveal {
+  from {
+    transform: translateY(6px);
+    opacity: 0.5;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero,
+  .confirmed,
+  .next,
+  .counts strong,
+  dialog[open],
+  .leg,
+  [role="status"]:not(:empty),
+  details[open] > p {
+    animation: reveal 0.22s ease-out;
+  }
+  button,
+  nav a {
+    transition:
+      background-color 0.16s,
+      transform 0.16s,
+      box-shadow 0.16s;
+  }
+  button:active {
+    transform: translateY(1px);
+  }
+}
+.guide form .primary {
+  width: auto;
+  flex: none;
+}
+.guide input {
+  width: 100%;
+  font-size: 1rem;
+}
+.choices button:not([aria-pressed="true"]):hover {
+  background: #d4eeea;
+  color: #10433f;
+}
+.choices {
+  margin-bottom: 16px;
+}
+.choices button {
+  flex-basis: 14rem;
+}
+.personal .assistance strong {
+  align-self: center;
+}
+.console #results {
+  color: #d6e4ef;
+}
+.console nav {
+  z-index: 1050;
+}
+.console .quick button:hover,
+.guide > button:hover {
+  background: #235875;
+}
+.road-map {
+  border-radius: 14px;
+  border: 1px solid #bfcfd6;
+}
+.availability [role="status"] {
+  flex-basis: 100%;
+}
+@media (max-width: 560px) {
+  .choices button {
+    justify-content: start;
+  }
+  .console nav strong {
+    display: none;
+  }
+  .console nav a {
+    font-size: 0.9rem;
+  }
+  .guide dialog {
+    padding: 17px;
+  }
+  .personal .availability {
+    gap: 4px;
+    padding: 10px;
+  }
+  .personal .availability button {
+    font-size: 1rem;
+  }
+  .availability a {
+    padding: 4px;
+  }
+}
+
+.queue.large section {
+  border: 0;
+  border-bottom: 1px solid #d5dfe9;
+  border-radius: 0;
+  margin: 0;
+  padding: 10px;
+}
+.queue .why:hover {
+  color: #11354b;
+  text-decoration: underline;
+}
+.queue .why[aria-expanded="true"] {
+  text-decoration: underline;
+}
+
+.queue .compact {
+  min-height: 44px;
+  font-weight: 600;
+  display: block;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  color: #15354e;
+  border: 0;
+  padding: 8px 0;
+  transition: none;
+}
+.queue .compact:hover {
+  text-decoration: underline;
+}
