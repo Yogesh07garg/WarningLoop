@@ -2,7 +2,7 @@
 
 ## Local reproduction
 
-Use Windows, Python 3.12, Node 24 and a private working directory. From the root run the following commands. For a clean checkout obtain the hash-matched road data privately as in DECISIONS.md. Without that file run the grid demo only. The optional private flood review requires the separately verified tile. Never publish that tile, map captures of restricted geometry or actual device fixes.
+Use Windows, Python 3.12, Node 24 and a private working directory. From the root run the following commands. A clean checkout uses the synthetic grid. Only the private rehearsal has hash-matched Delhi data. The optional private flood review requires the separately verified tile. Never publish that tile, map captures of restricted geometry or actual device fixes.
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -15,14 +15,9 @@ npm.cmd --prefix frontend run build
 
 Open http://127.0.0.1:8091/ in three separate tabs. These local role tokens are only for the synthetic drill. Keep browser storage private. Do not expose this server.
 
-## Recording outline under three minutes
+## Recording
 
-1. First 20 seconds. Explain the cold-wave outreach gap and show the synthetic label. State that an acknowledgement only confirms receipt.
-2. Through 55 seconds. Choose Delhi before making changes. Open the household tab, request blankets and confirm receipt. Show the coordinator still has an open assistance request. Avoid fabricated temperatures or official alerts.
-3. Through 100 seconds. Build a proposal, inspect unassigned reasons, check capacity, review and approve. Show a volunteer starting a stop. Simulate progress on one edge, then review the changed proposal. Use a five-minute closure with reason and demonstrate the invalidation and reopening.
-4. Through 130 seconds. Show an offline pending request, reload, reconnect and verify synchronization. Distinguish reported contact from fulfillment. Only use synthetic records.
-5. Through 155 seconds. Show the three-seed measurements and explain the seed 42 tradeoff. Do not generalize beyond the workload.
-6. Reserve the remaining time for actual approved AWS evidence and limitations. If unavailable, identify Docker as local emulation and leave the AWS submission gate open. Check video and repository signed out before submitting. Include OpenAI Codex assistance in the writeup.
+Use the [final timed script](SUBMISSION.md). Keep Delhi geometry private and record the separate local SAM trial.
 
 ## How the implementation works
 

@@ -1,3 +1,7 @@
+# Current release · use the [single Motorola checklist](MOTOROLA.md) and [recording script](SUBMISSION.md). No hosted rollout or Telegram repeat.
+
+The following earlier procedures are reference material only.
+
 # Participant checklist · only external steps
 
 Student verification is participant-confirmed complete. No repeat verification requested. Interview selection is discretionary. Keep IDs, proofs, codes, exact locations, contact details and secrets out of chat, recordings and Git. Use a consenting adult test recipient and synthetic households only.
