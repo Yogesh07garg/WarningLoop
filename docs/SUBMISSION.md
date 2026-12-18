@@ -1,45 +1,38 @@
-# WarningLoop · submission copy
+# WarningLoop · 165-second recording
 
-When a household confirms a cold-wave warning, who checks whether they still need blankets? WarningLoop gives coordinators two independent answers. Households can queue a request offline. Coordinators see unresolved needs, the reasons behind each priority and what limited volunteers can cover before deadlines. An independent check replays travel, service, return and capacity constraints before a human approves work. Road closures and volunteer withdrawal trigger fresh review.
+“I got the warning. I still need blankets. If our dashboard only counts receipts, this family disappears.”
 
-We tested synthetic Delhi visits on directed OpenStreetMap roads and a separate public practice grid. In one consented Telegram drill, a participant reported receipt and we verified distinct assistance and receipt callbacks. AWS SAM CLI ran the backend locally with DynamoDB Local, recovered a stalled worker and restored the revised schedule in a second Lambda container. Identity and queue delivery were simulated. The interactive browser uses SQLite separately. No managed AWS deployment or emergency dispatch. OpenAI Codex assisted with code, testing and documentation.
-
-## What actually ran
+WarningLoop keeps requests visible after receipt. Coordinators see why households rank highly, who remains unassigned and what must change when a road closes. A separate validator checks schedules before approval. [Unified local demonstration](../evidence/integration53.md) with [attributed Delhi roads](../data/README.md). No real dispatch.
 
 ~~~mermaid
-flowchart TB
-  S[NDMA SACHET RSS and CAP] --> P[Separate preview and provenance]
-  H[Household inbox] --> Q[IndexedDB pending actions]
-  Q --> A[Local FastAPI and SQLite]
-  A --> C[Coordinator review]
-  C --> R[Candidate tours and CP-SAT]
-  R --> V[Independent schedule replay]
-  V --> D{Human approval}
-  D -->|Approved| W[Scoped volunteer stops]
-  W -->|Withdrawal| C
-  C -->|Closure invalidates approval| R
-  T[Consented Telegram drill] --> B[Private polling and callback records]
-  subgraph Local AWS trial
-    I[Fixture identity and queue events] --> L[SAM Lambda container]
-    L -->|Lease recovery and validated writes| M[(DynamoDB Local)]
-    M --> N[Second container restores revision 8]
-  end
+flowchart LR
+ A[Browser + offline queue] --> B[SAM Local Lambda]
+ B <--> C[DynamoDB Local]
+ B --> D[Tour selection]
+ D --> E[Independent validation]
+ E --> F{Coordinator approval}
+ F --> G[Volunteer stops]
+ G -->|Withdrawal or closure| B
 ~~~
 
-## Recording · 2 min 45 s
+## Recording plan
 
-Record short clips, then narrate the quoted lines. Use a clean browser profile and [local setup](GUIDE.md). Capture only app content, with no addresses, terminal prompts, private geometry, flood layer or device identifiers. Crop Delhi clips to text panels and use the public practice grid for a map cutaway labelled **Lucknow · synthetic grid**. Keep the geometry private even in thumbnails. Show [run 49](../evidence/final49.md) for evidence cards. No provider resend.
+Use short pre-recorded clips with captions, including pauses for labels. Keep the synthetic badge and OSM credit visible. Crop personal details, URLs containing tokens and desktop chrome. Use this opening verbatim, then read the lines below. Show only aggregated provider evidence. Do not replay any real send.
 
-|Time|Picture and action|Narration|
+|Seconds|Picture and caption|Voice|
 |---|---|---|
-|0–12|Open on H-001 with Receipt confirmed and Open requests · Blankets.|“I got the warning. I still need blankets. If our dashboard only counts receipts, this family disappears. WarningLoop keeps them on the list.”|
-|12–25|Show Source48 ID, sent time and state, then Coordinator → Delhi road drill. Label the cut Synthetic Delhi.|“This is a real sample from India’s SACHET feed. Its reference was unresolved, so we did not activate it. Everything that follows is a separate cold-wave exercise.”|
-|25–48|Household tab after Delhi reset. Wait for service worker control. DevTools Network Offline, Request help with Blankets, reload, No throttling, Confirm receipt. Cut to Telegram21 evidence.|“The request survives a reload without connectivity. When the network returns, it syncs. Confirming receipt leaves the blanket request open. In a separate consented Telegram test we verified both kinds of reply. Neither proves safety.”|
-|48–72|Coordinator H-001 priority reasons, Build proposal, unassigned counts and route review. Check availability and safety, Approve exercise. Volunteer 01 first visit.|“One volunteer cannot visit every home. We show why each household ranks where it does and who is left out. The solver selects deadline-aware tours. Separate code replays each schedule before I review and approve it. Only then does the volunteer see the visit.”|
-|72–99|Set Starts in minutes to 0, keep 10 minutes and Ice, Schedule closure, confirm affected legs. Build proposal. Enable volunteer 02, review and approve. Volunteer 01 Mark unavailable. Review and approve again. Show Volunteer 02 H-001.|“Ice blocks a segment used by two visits. Approval is withdrawn. The new route avoids that segment. Now a second volunteer joins and the first becomes unavailable. After another safety review, volunteer two takes the blanket visit. The request stays open until fulfillment is recorded.”|
-|99–115|Browser49 retry line and [Telegram21](../evidence/telegram21.md) duplicate counts.|“What if the server saved the request but the reply never arrived? We dropped a successful response. The browser reused the same operation key and cleared the queue. A stale change stays visible for review.”|
-|115–140|Pre-record the SAM command from [setup](../evidence/sam43.md). Crop output to LOCAL DRILL and RESTORED. Show diagram.|“This browser runs on SQLite. Separately, AWS SAM ran our backend locally with 500 synthetic households. We forced a worker lease to expire and replayed queue events. A second Lambda container recovered revision eight from DynamoDB Local. Identity and queue delivery were simulated.”|
-|140–157|Show [mumbai03](TRIALS.md) Delhi 500 rows and historical graph caption.|“Across three seeds on our earlier Delhi graph, the solver averaged 36 high-priority misses versus 98 for nearest-first. Priority-first also achieved 36. These are simulated workloads, and weighted gains can still leave more high-priority households behind.”|
-|157–165|Return to the two H-001 states. Credit OpenAI Codex and © OpenStreetMap contributors, ODbL.|“A warning received is only the first step. The question is who still needs a visit.”|
+|0–12|H-001 receipt and open request together|Read the opening above.|
+|12–27|[Telegram21](../evidence/telegram21.md) counts, then choose Delhi road drill on 8092|We tested a real Telegram message with one consenting participant. The two replies were recorded separately. Now follow a synthetic household through a cold night in Delhi.|
+|27–48|Household offline, Request help, reload, reconnect, Confirm receipt. Show both states.|The connection drops. I request blankets and reload. The request is still here. When service returns it syncs. I can confirm the warning, and the coordinator still sees that I need help. Neither reply proves I’m safe.|
+|48–69|H-001 priority breakdown, unresolved totals, build proposal, independent checks, safety review and approval|One volunteer can’t reach everyone. The coordinator can inspect each priority and see who was left out. The planner weighs deadlines and capacity. A second check replays travel, visits and the return trip. I review the risks before approving.|
+|69–98|Delhi map, first leg, immediate ten-minute Ice closure, affected stops, rebuild. Enable V2, approve, withdraw V1, review again and approve. Show V2 H-001.|Ice blocks the road to two visits. Approval clears. The first leg grows from just over a kilometre to nearly twelve hundred metres. Now a second volunteer joins and the first withdraws. After another review, volunteer two sees the blanket visit. The family stays on the list until help is recorded.|
+|98–115|Diagram, cropped SAM53 request IDs, SAM52 restore evidence|These browser actions ran through AWS SAM locally. A second Lambda container read back the receipt and open request from DynamoDB Local. We simulated identity and queue delivery. There was no managed deployment.|
+|115–132|Caption Desktop Edge · SQLite fault injection. Replace with a Motorola clip only after matching physical evidence.|What if the server saved the request but the response disappeared? In a separate desktop test, the browser retried the same operation without duplicating it. Outdated changes stayed visible for review.|
+|132–153|[Roads52](../evidence/roads52.md) · 500 households, 12 volunteers, one seed. Nearest 103, priority 33, solver 33. Label historical 360 runs separately if shown.|In one simulated five-hundred-household run, nearest-first missed a hundred and three high-priority households. Priority-first and our solver both missed thirty-three. That tie matters. Even a valid schedule can leave families waiting. Coordinators need to know exactly who.|
+|153–165|H-001, © OpenStreetMap contributors · ODbL, OpenAI Codex assistance, synthetic drill|Receipt is only the first step. Who still needs a visit? OpenAI Codex helped with implementation, testing and documentation.|
 
-Before submission check captions, duration under 180 seconds, credit legibility, signed-out repository and YouTube access, current form and deadline. Obtain explicit publication and submission permission. Keep the original private history intact.
+If verified on the device, substitute “On this Motorola I disconnected the USB forwarding link, queued a request and reopened the drill. After reconnecting I saw one request and one receipt. The stale change stayed visible.” Label Motorola · SQLite. Otherwise keep the tested desktop cut.
+
+Timing is a text rehearsal. Check actual recorded audio, captions and end card together under 180 seconds. Verify public repository and video access signed out, current deadline and form before authorized submission.
+
+At roughly 290 words, 125 words per minute uses about 140 seconds. Reserve the remaining 25 seconds across transitions and reading pauses. This estimate is not a recorded runtime.

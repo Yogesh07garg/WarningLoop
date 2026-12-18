@@ -2,7 +2,7 @@
 
 ## Local reproduction
 
-Use Windows, Python 3.12, Node 24 and a private working directory. From the root run the following commands. A clean checkout uses the synthetic grid. Only the private rehearsal has hash-matched Delhi data. The optional private flood review requires the separately verified tile. Never publish that tile, map captures of restricted geometry or actual device fixes.
+Use Windows, Python 3.12, Node 24 and a private working directory. From the root run the following commands. A clean checkout uses the synthetic grid. Select Delhi road drill for the bundled ODbL streets. Leave WARNINGLOOP_OSM unset. The optional private flood review requires the separately verified tile. Never publish that tile, map captures of restricted geometry or actual device fixes.
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -17,7 +17,7 @@ Open http://127.0.0.1:8091/ in three separate tabs. These local role tokens are 
 
 ## Recording
 
-Use the [final timed script](SUBMISSION.md). Keep Delhi geometry private and record the separate local SAM trial.
+Use the [final timed script](SUBMISSION.md). Record [the unified SAM trial](../evidence/integration53.md) using the bundled map and visible attribution. Keep earlier private assets out.
 
 ## How the implementation works
 
@@ -41,6 +41,6 @@ What would you change for production? Replace single-process jobs with durable l
 
 ## Public grid smoke · 18 December
 
-After the build run python -m tests.public_browser from the repository root in the project environment. Uses desktop Edge on Windows, Playwright Chromium on Linux. No road or raster input. Exercises approved synthetic heatwave routes, mobile household transcript and volunteer stop, accessible names and horizontal overflow checks. CI installs the matching Playwright Chromium package during verification. The full tests.browser still requires private fixtures.
+After the build run python -m tests.public_browser from the repository root in the project environment. Uses desktop Edge on Windows, Playwright Chromium on Linux. Uses bundled roads and no raster. Exercises approved synthetic heatwave routes, mobile household transcript and volunteer stop, accessible names and horizontal overflow checks. CI installs the matching Playwright Chromium package during verification. The full tests.browser still requires private fixtures.
 
 To reproduce timed events select Volunteers & drill, choose Cold wave, Flood or Heatwave, seed 91, start a timed exercise and advance six times. Expect delayed receipts, outage at minutes 10 and 15, closure from 10 through 20, volunteer 02 unavailable at 15 and restored at 30. H-001 remains interactive. Repeat a reset with the same seed for comparison. Do not assume domain calibration for any hazard.

@@ -34,3 +34,7 @@ For a source-only release install dependencies from the lockfiles. Do not redist
 ## Final49 · local submission decision
 
 The participant selected SAM and DynamoDB Local as the final execution mode. This supersedes the old recording hold for managed AWS. Original hosted contracts remain open. Preserve Terraform. Distribute source only, omit private Delhi and JRC inputs, and keep the original repository private. Proposed publication by permission only, using a new repository populated from a metadata-free tree export, current timestamps and a verified no-reply author. Disclose the snapshot and retain original history privately for verification. Confirm any organizer history requirement before publication.
+
+## 18 December · release 53
+
+The participant's chronology requirement supersedes the earlier single-snapshot publication proposal. Preserve the private repository and fallback-a442737. Use the review process in RELEASE53.md. No rewrite or push authorized. The ODbL subset supersedes the grid-only recording restriction for this specific bundled file. Original full Delhi and flood inputs remain excluded. Benchmarks retain their original digests. Keep the phone fault injector on 8091 and unified SAM on 8092. A local submission path leaves hosted contracts unchanged.

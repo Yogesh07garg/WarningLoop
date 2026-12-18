@@ -2,20 +2,20 @@
 
 [Release44 tests and limits](../evidence/release44.md) · [Local SAM acceptance](../evidence/sam43.md) · [Gate32 parity and tests](../evidence/gate32.md) · [Provisioning decision](APPROVAL.md)
 
-27 mandatory, 7 PASS, 20 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
+27 mandatory, 8 PASS, 19 PARTIAL, 0 FAIL for the mandatory feature contracts. F13 and F30 OPTIONAL_NOT_BUILT. External subtests without evidence remain unverified. Release incomplete. See PROGRESS.md for command and run mapping.
 
 |ID|Acceptance contract|Result|Evidence or implemented subset|Remaining gate or limit|
 |---|---|---|---|---|
-|F01|Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded.|PARTIAL|source02 retrieval and expiry | gate31 simulated 304 and sustained 429 recovery passed. Source44 live 200/304 and digest matched. Ongoing reliability and republication terms open|
+|F01|Fetch genuine Indian official alert, preserve provenance; repeat conditional fetch; stale/unavailable visible; terms recorded.|PARTIAL|source02 retrieval and expiry | gate31 simulated 304 and sustained 429 recovery passed. Source44 live 200/304 and digest matched. Source52 verified browser retrieval. Permission required for reuse. Sustained reliability and quotas open|
 |F02|Duplicate/update/cancel/expiry/out-of-order/unknown ref, malformed XML, timezone and boundary fixtures; no obsolete active warning.|PASS|[cap34](../evidence/cap34.md) synthetic CAP through SQLite API, ancestor backfill, administrative matches and cancellation replay|Local lifecycle contract. Live coverage tracked under F01.|
 |F03|Real authorized household ack and inbox update coordinator within 5s local target; 20 concurrent duplicates one logical transition; help separate.|PASS|[receipt26](PROGRESS.md) 1.970 s, independent help, 20 concurrent duplicates, stale reset and wrong target denial | Local single authorized drill household. Multi-recipient history and hosted auth remain open|
 |F04|Explain deterministic priority and deadline; missing factors explicit; reviewer checks policy.|PARTIAL|winter-v1 unknown factors visible with zero contribution, gate31 | Qualified emergency outreach policy review|
 |F05|100/500/1000 tasks, zero independent hard violations, infeasible reason and valid fallback.|PASS|guard01 90 static + 36 dynamic validated, unit18 role, infeasibility and zero-budget fallback, browser25 proposal and approval, limits02 | Local acceptance met. Hosted operation tracked under F24|
-|F06|Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths.|PARTIAL|Delhi hash and direction checks | Barriers excluded, turn fixtures tested. Extract lacks relations. Raw sample replication, snapping failure UI and reproducible licensed acquisition|
+|F06|Licensed real directed graph, 1000 destinations, one-way, disconnected and route geometry; no invented paths.|PASS|[Roads52](../evidence/roads52.md) and [Integration53](../evidence/integration53.md) public graph, directed XML checks, 1000 destinations, placement failure, detour, clean export | Local road contract only. Synthetic stops, no navigation, absent turn relations cannot be enforced|
 |F07|Nine or more in-flight scenarios; current positions, frozen work, urgent feasibility, churn comparison, stale plan rejected.|PASS|[flight38](../evidence/flight38.md) Nine two-worker scenarios, browser offline release, three coalesced changes and guard01 churn comparison|Synthetic in-flight positions. Physical connectivity tracked under F09/F11.|
 |F08|Close edge, affected path invalidated, valid alternate or no route; reopen and recompute.|PASS|unit18 scheduled affected Delhi path, both directions excluded, valid replacement, reopening, isolated destination reason and interrupted pause. browser25 impact confirmation | Local acceptance met. One interval at a time, conservative early avoidance|
 |F09|Real Android disconnect/reload/reopen/reconnect, duplicate retry after commit, stale conflict retained; no lost confirmed operations; report eviction limitation.|PARTIAL|browser25 ordered dependent requests and duplicate recovery | Physical reopen, eviction and revoked volunteer report resolution|
-|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | map39 passed grouped and individual timing and parity locally. Phone and production map rights review remain|
+|F10|1000+ markers, filter/list parity, route and legend, no overflow; licensed tiles and accessible controls.|PARTIAL|delhi28 verified street layer, both volunteer styles, keyboard selection and 1000 marker parity | map39 passed grouped and individual timing and parity locally. Browser53 bundled ODbL roads. Phone parity and accessibility remain|
 |F11|Motorola foreground actual fixes, deny/revoke, accuracy/age, no further collection after stop; record latency without coordinates.|PARTIAL|browser25 coarse foreground sharing and permission denial | Physical accuracy, background and battery checks, server revocation under lost connectivity|
 |F12|Consented real Telegram send and callback, duplicate and forged callback tests, delivery evidence.|PASS|[telegram21](../evidence/telegram21.md) participant delivery and polling, fixture forgery, duplicate and retry tests | Local provider only. Hosted callbacks remain unverified|
 |F14|Real official WhatsApp test message and reply/callback, signature verification, recipient binding, delivery status.|Optional PARTIAL|unit18 challenge, signature, batch and early status fixtures | Official HTTPS host, verified phone and actual delivery/status/buttons|
@@ -33,7 +33,7 @@
 |F26|Hosted CI lint/typecheck/tests/build, actual OIDC exchange and approved deploy; failing check blocks deploy.|PARTIAL|unit18 promotion rollback fixture | Protected hosted CI/OIDC exchange, authenticated deployment smoke and frontend rollback|
 |F27|Unit/property/integration/E2E suite executed, critical paths covered, deterministic replay and regression after fixes.|PARTIAL|unit18, browser25, guard01 | 48 generated route cases, CAP permutations, public grid browser and six viewport checks passed locally. Hosted provider and physical device regression remain|
 |F28|Correlation trace, source stale alarm, queue/DLQ metric, redacted audit, controlled replay without duplicate effects.|PARTIAL|Local audit and DLQ alarm configuration | dlq36 replay and channel37 source correlation tested locally. Freshness and duration alarms configured. Hosted traces and alarm validation pending|
-|F29|Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide.|PARTIAL|Guide, demo steps, prior progress and decision records | Verify44 offline clone built with 70 passing and zero skips. Independent signed-out setup, final release docs and native licensing pending|
+|F29|Fresh checkout setup reproducible, docs match actual code, evidence links and limitations, interview guide.|PARTIAL|Guide, demo steps, prior progress and decision records, Export53 | Verify44 offline clone built with 70 passing and zero skips. Independent signed-out setup, final release docs and native licensing pending|
 
 ## Historical amendment · channel25
 
@@ -72,4 +72,18 @@ Pair this index with the exact expectations, status, run IDs and remaining gates
 |F26|.github/workflows, scripts/promote.py|test_release rollback, local workflow commands|channel25, no OIDC exchange|
 |F27|tests, .github/workflows|pytest, browser.py and cloud_local.py|receipt26|
 |F28|cloud.py batch and channel.py, infra/service.tf|cloud_local.py replay, inspection|jobs23, channel25|
-|F29|README, GUIDE, INTERVIEW, SUBMISSION|gate32 clean clone with private roads, public acquisition pending|current checkpoint|
+|F29|README, GUIDE, INTERVIEW, SUBMISSION|gate32 clean clone with private roads, public road export verified in Export53|current checkpoint|
+
+## Remaining gates after Integration53
+
+Primary classification counts each of the original 20 once. Dependencies can overlap.
+
+|Gate|Features|Additional dependencies|
+|---|---|---|
+|A · locally completed|F06 PASS|No remaining wholly local contract identified.|
+|B · physical|F09 F10 F11 F16 F19 F23 F27|F16 fluent review, F19 actual queue retry, F23 accessibility and hosted journey, F27 hosted regression.|
+|C · independent review|F04 F15 F18 F29|Policy, language, calibration and signed-out clean setup respectively. F29 also needs release review.|
+|D · managed environment|F21 F22 F24 F25 F26 F28|Device and backup purge also affect F22. A verification-only Actions run cannot satisfy F26.|
+|E · external source or rights|F01 F17|F01 ongoing ingestion, quota basis and permission before reuse. F17 verified product and legend or independently reviewed private distribution boundary.|
+
+F14 remains optional PARTIAL. See [release review](RELEASE53.md).
