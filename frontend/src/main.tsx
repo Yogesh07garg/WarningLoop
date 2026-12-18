@@ -1,3 +1,4 @@
+import { useSpeech } from "./speech";
 import { Evidence } from "./Evidence";
 import { GPS, Roads, Source, Notices } from "./Tools";
 import {
@@ -94,7 +95,12 @@ const samTrial = import.meta.env.VITE_SAM_TRIAL === "1";
 const baseWarning =
   "Synthetic drill. Severe cold wave in Lucknow. Confirm receipt or request assistance. No emergency services will be sent.";
 async function request(path: string, options: RequestInit) {
-  const res = await fetch(api + path, options);
+  const res = await fetch(api + path, {
+    signal: AbortSignal.timeout(
+      path === "inbox" || path.startsWith("local/") ? 10000 : 100000,
+    ),
+    ...options,
+  });
   const body = await res.json();
   if (!res.ok)
     throw Object.assign(Error(body.message || "Request failed"), {
@@ -160,9 +166,18 @@ function GridMap({ state }: { state: State }) {
     </figure>
   );
 }
+const reconnect =
+  "Cached app only. Reconnect to the drill server and sign in with the same role to recover saved actions. Keep site data.";
+function describe(e: unknown) {
+  return e instanceof TypeError || e instanceof DOMException
+    ? "Cannot reach the drill server. Check the connection and try again."
+    : String(e);
+}
 function App() {
   const [token, setToken] = useState(
-      hosted && !sessionStorage.getItem("drillScope")
+      (hosted && !sessionStorage.getItem("drillScope")) ||
+        !sessionStorage.getItem("drillRole") ||
+        !(Number(sessionStorage.getItem("drillUntil")) > Date.now())
         ? ""
         : sessionStorage.getItem("drillToken") || "",
     ),
@@ -173,9 +188,26 @@ function App() {
         .then((t) => {
           if (t) setToken(t);
         })
-        .catch((e) => setError(String(e)));
+        .catch((e) => setError(describe(e)));
   }, []);
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setTimeout(
+      () => {
+        sessionStorage.removeItem("drillToken");
+        setToken("");
+        setError("Session expired. " + reconnect);
+      },
+      Math.max(0, Number(sessionStorage.getItem("drillUntil")) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [token]);
   async function enter(role: string) {
+    const until = Date.now() + 14400000;
+    if (!navigator.onLine) {
+      setError("Offline. " + reconnect);
+      return;
+    }
     try {
       const auth = (
         await request("local/" + role, {
@@ -183,11 +215,13 @@ function App() {
           headers: { "X-Drill": "synthetic" },
         })
       ).data;
+      sessionStorage.setItem("drillUntil", String(until));
       sessionStorage.setItem("drillToken", auth);
+      setError("");
       sessionStorage.setItem("drillRole", role);
       setToken(auth);
     } catch (e) {
-      setError(String(e));
+      setError(describe(e));
     }
   }
   return (
@@ -212,6 +246,7 @@ function App() {
                   ),
                 );
               sessionStorage.removeItem("drillToken");
+              sessionStorage.removeItem("drillUntil");
               sessionStorage.removeItem("drillRole");
               sessionStorage.removeItem("drillScope");
               setToken("");
@@ -234,10 +269,15 @@ function App() {
             All households are synthetic. No messages or volunteers will be
             sent.
           </p>
+          <p>
+            {navigator.onLine
+              ? "Reopening offline? Reconnect and choose the same role to recover saved actions. Keep site data."
+              : reconnect}
+          </p>
           <div className="flex gap-3 flex-wrap">
             {hosted ? (
               <button
-                onClick={() => signIn().catch((e) => setError(String(e)))}
+                onClick={() => signIn().catch((e) => setError(describe(e)))}
               >
                 Sign in for the hosted drill
               </button>
@@ -294,6 +334,7 @@ function Dashboard({ token }: { token: string }) {
     return checkInbox();
   }
   async function loadInbox() {
+    if (!sessionStorage.getItem("drillUntil")) return false;
     try {
       list(await pending(role));
       if (!navigator.onLine) throw Error("Disconnected");
@@ -327,6 +368,8 @@ function Dashboard({ token }: { token: string }) {
         "status" in e &&
         (e.status === 401 || e.status === 403)
       ) {
+        if (sessionStorage.getItem("drillToken") !== token) return false;
+        sessionStorage.removeItem("drillUntil");
         setState(undefined);
         latest.current = 0;
         inboxTag.current = "";
@@ -339,7 +382,9 @@ function Dashboard({ token }: { token: string }) {
         return false;
       }
       setError(
-        "Offline or session expired · cached drill may be stale · " + String(e),
+        !navigator.onLine
+          ? "Offline · cached drill may be stale"
+          : "Drill server unreachable or sync interrupted · cached drill may be stale. Retrying while active.",
       );
       return false;
     }
@@ -350,14 +395,20 @@ function Dashboard({ token }: { token: string }) {
     async function load() {
       const cached = await snapshot(role);
       list(await pending(role));
-      if (cached) {
+      if (stopped) return;
+      if (
+        cached &&
+        cached.data.role === role &&
+        (!hosted ||
+          cached.storageScope === sessionStorage.getItem("drillScope"))
+      ) {
         apply(cached);
         setError(
           navigator.onLine
             ? "Checking cached drill…"
             : "Offline · cached drill may be stale",
         );
-      }
+      } else if (!navigator.onLine) setError(reconnect);
       if (!stopped)
         cancel = poll(checkInbox, 2000, () =>
           setError(
@@ -366,7 +417,8 @@ function Dashboard({ token }: { token: string }) {
         );
     }
     load().catch((e) => setError("Storage unavailable " + String(e)));
-    const disconnected = () => setError("Offline · cached drill may be stale");
+    const disconnected = () =>
+      setError("Offline · cached drill may be stale. Reconnect to sync.");
     window.addEventListener("offline", disconnected);
     return () => {
       stopped = true;
@@ -443,13 +495,13 @@ function Dashboard({ token }: { token: string }) {
         setNotice("Drill updated · " + action);
       }
     } catch (e) {
-      setNotice(String(e) + " · Check state before retrying");
+      setNotice(describe(e) + " · Check state before retrying");
     } finally {
       setPlanning("");
       setBusy(false);
     }
   }
-  const [audio, setAudio] = useState("Listen");
+
   const [section, setSection] = useState(location.hash || "#overview");
   useEffect(() => {
     const changed = () => setSection(location.hash || "#overview");
@@ -475,6 +527,7 @@ function Dashboard({ token }: { token: string }) {
           " का अभ्यास है। संदेश मिलने की पुष्टि करें या सहायता माँगें। कोई आपातकालीन सेवा नहीं भेजी जाएगी।"
         : baseWarning.replace("Severe cold wave", s.scenario)
       : winterWarning;
+  const { audio, toggle, stopAudio, message } = useSpeech(warning, hindi);
   if (!s)
     return (
       <main role={error ? "alert" : "status"}>{error || "Opening drill…"}</main>
@@ -521,7 +574,13 @@ function Dashboard({ token }: { token: string }) {
       <small id="overview">
         {s.role} / {time(s.clock)} IST · DRILL CLOCK /{" "}
         {error
-          ? "Connection interrupted"
+          ? error.startsWith("Updates paused")
+            ? "Updates paused"
+            : error.startsWith("Checking")
+              ? "Checking connection"
+              : navigator.onLine
+                ? "Connection interrupted"
+                : "Offline"
           : items.length
             ? "Online"
             : "Online — All changes saved"}{" "}
@@ -545,6 +604,9 @@ function Dashboard({ token }: { token: string }) {
         observations or official instructions in this drill.
       </p>
       <p role="alert">{error}</p>
+      {error && (
+        <button onClick={() => void checkInbox()}>Retry connection</button>
+      )}
       <div role="status">{busy ? "Saving drill action…" : notice}</div>
       {planning && (
         <div role="status">
@@ -602,8 +664,7 @@ function Dashboard({ token }: { token: string }) {
               aria-label="Drill transcript language"
               value={hindi ? "hi" : "en"}
               onChange={(e) => {
-                window.speechSynthesis?.cancel();
-                setAudio("Listen");
+                stopAudio();
                 setHindi(e.target.value === "hi");
               }}
             >
@@ -616,37 +677,12 @@ function Dashboard({ token }: { token: string }) {
             <p lang={hindi ? "hi" : "en"}>{warning}</p>
             {"speechSynthesis" in window && (
               <div className="audio flex flex-wrap gap-2">
-                <button
-                  onClick={() => {
-                    if (audio === "Pause") {
-                      speechSynthesis.pause();
-                      setAudio("Resume");
-                      return;
-                    }
-                    if (audio === "Resume") {
-                      speechSynthesis.resume();
-                      setAudio("Pause");
-                      return;
-                    }
-                    const utterance = new SpeechSynthesisUtterance(warning);
-                    utterance.lang = hindi ? "hi-IN" : "en-IN";
-                    utterance.onend = () => setAudio("Listen");
-                    utterance.onerror = () => setAudio("Listen");
-                    speechSynthesis.speak(utterance);
-                    setAudio("Pause");
-                  }}
-                >
+                <button disabled={audio === "Starting…"} onClick={toggle}>
                   <Volume2 aria-hidden="true" />
                   {audio}
                 </button>
-                <button
-                  onClick={() => {
-                    speechSynthesis.cancel();
-                    setAudio("Listen");
-                  }}
-                >
-                  Stop
-                </button>
+                <button onClick={stopAudio}>Stop</button>
+                <span role="status">{message}</span>
               </div>
             )}
             <section className="receipt">

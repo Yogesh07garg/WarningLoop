@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     requests = Counter()
 
     def page(role, width):
-        p = browser.new_page(viewport={"width": width, "height": 820})
+        p = browser.new_context(viewport={"width": width, "height": 820}).new_page()
         p.on(
             "request",
             lambda r: (
@@ -63,8 +63,63 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.get_by_text("Withdraw and erase history").click()
     h.get_by_text("Opt in to drill copies").wait_for()
     print("Household subscription and withdrawal verified")
+    # Exercise speech events independently of the OS voice installed on CI.
+    h.evaluate("""() => {
+        window.spoken=[];
+        speechSynthesis.speak=u=>spoken.push(u);
+        speechSynthesis.cancel=()=>{};
+    }""")
+    h.get_by_text("Listen", exact=True).click()
+    h.get_by_text("Starting…", exact=True).wait_for()
+    h.evaluate("spoken[0].onstart();spoken[0].onend();spoken[1].onstart()")
+    h.get_by_text("Pause", exact=True).click()
+    h.get_by_text("Resume", exact=True).click()
+    assert h.evaluate("spoken[2].text===spoken[1].text && spoken[2].lang==='en-IN'")
+    h.evaluate("spoken[1].onend()")
+    h.get_by_text("Starting…", exact=True).wait_for()
+    h.evaluate("spoken[2].onstart()")
+    h.get_by_text("Stop", exact=True).click()
+    h.get_by_label("Drill transcript language").select_option("hi")
+    h.get_by_text("Listen", exact=True).click()
+    assert h.evaluate("spoken[3].lang==='hi-IN'")
+    h.evaluate("spoken[3].onerror()")
+    h.get_by_text("Audio unavailable.", exact=False).wait_for()
+    print("Emulated speech callbacks, sentence replay, stop and Hindi error verified")
+
+    h.wait_for_function("navigator.serviceWorker.controller !== null")
+    h.route("**/api/v1/inbox", lambda route: route.abort())
+    h.get_by_text("Connection interrupted", exact=False).wait_for()
+    assert h.evaluate("navigator.onLine")
+    h.unroute("**/api/v1/inbox")
+    h.get_by_text("Retry connection").click()
+    h.get_by_text("All changes saved", exact=False).wait_for()
+    h.context.set_offline(True)
     h.get_by_text("Request help").click()
+    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.reload()
+    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.evaluate("sessionStorage.setItem('drillUntil','1')")
+    h.reload()
+    h.get_by_text("Cold-wave outreach").wait_for()
+    assert not h.locator("fieldset").count()
+    context, url = h.context, h.url
+    h.close()
+    h = context.new_page()
+    h.set_default_timeout(10000)
+    h.on("dialog", lambda dialog: dialog.accept())
+    h.goto(url)
+    h.get_by_text("household", exact=True).click()
+    h.get_by_role("alert").filter(has_text="Offline").wait_for()
+    assert "Failed to fetch" not in h.locator("body").inner_text()
+    context.set_offline(False)
+    h.get_by_text("volunteer", exact=True).click()
+    h.get_by_text("No current stops", exact=False).wait_for()
+    assert "Pending · help" not in h.locator("body").inner_text()
+    h.get_by_text("Exit role").click()
+    assert h.evaluate("!sessionStorage.getItem('drillToken')")
+    h.get_by_text("household", exact=True).click()
     h.get_by_text("Open requests · Blankets").wait_for()
+    print("Server loss, expiry, closed tab, role isolation, logout and recovery verified")
     started = time.perf_counter()
     h.get_by_role("button", name="Confirm receipt").click()
     h.get_by_text("Receipt confirmed").wait_for()

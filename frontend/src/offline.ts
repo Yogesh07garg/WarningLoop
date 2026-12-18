@@ -84,6 +84,7 @@ export async function sync(role: string, token: string) {
     for (const { key, op } of await pending(role)) {
       if (op.conflict) break;
       const res = await fetch(api + "drills/current/" + op.action, {
+        signal: AbortSignal.timeout(12000),
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,

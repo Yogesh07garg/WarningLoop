@@ -618,3 +618,30 @@ select[aria-label="Drill transcript language"] {
     font-size: 21px;
   }
 }
+
+/* Align text-only and icon controls even when neighboring labels wrap. */
+:is(.console, .personal, .entry) :is(button, select) {
+  vertical-align: middle;
+  line-height: 1.35;
+}
+:is(.console, .personal, .entry) button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+:is(.console, .personal, .entry) button svg {
+  flex-shrink: 0;
+}
+:is(.console, .personal, .entry) .flex.flex-wrap:has(> button) {
+  align-items: stretch;
+  row-gap: 0.65rem;
+}
+@media (min-width: 960px) {
+  :is(.console, .personal) article > button {
+    margin-block: 4px;
+    margin-inline-end: 6px;
+  }
+  .personal .audio button {
+    min-inline-size: 8rem;
+  }
+}

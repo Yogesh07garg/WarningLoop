@@ -84,7 +84,10 @@ export async function callback() {
     }),
   });
   if (!r.ok) throw Error("Unable to verify sign-in");
-  const token = (await r.json()).access_token;
+  const { access_token: token, expires_in } = await r.json();
+  if (!token || !(Number(expires_in) > 0))
+    throw Error("Sign in again to verify the session.");
+  const until = Date.now() + Math.min(3600, Number(expires_in)) * 1000;
   const profile = await fetch(api + "inbox", {
     headers: { Authorization: "Bearer " + token },
   });
@@ -92,6 +95,7 @@ export async function callback() {
   const { data, storageScope } = await profile.json();
   if (!/^[a-f0-9]{64}$/.test(storageScope))
     throw Error("Missing private storage scope. Sign in again.");
+  sessionStorage.setItem("drillUntil", String(until));
   sessionStorage.setItem("drillScope", storageScope);
   sessionStorage.setItem("drillRole", data.role);
   sessionStorage.setItem("drillToken", token);

@@ -16,6 +16,7 @@ export function poll(
   let timer: number | undefined,
     stopped = false,
     running = false,
+    reconnect = false,
     failures = 0;
   async function tick() {
     if (stopped || running) return;
@@ -30,9 +31,15 @@ export function poll(
       if (!stopped)
         timer = window.setTimeout(
           tick,
-          Math.min(60000, interval * 2 ** failures),
+          reconnect ? 0 : Math.min(60000, interval * 2 ** failures),
         );
+      reconnect = false;
     }
+  }
+  function online() {
+    // A request begun before disconnect can still be failing as the link returns.
+    if (running) reconnect = true;
+    else void tick();
   }
   function interact() {
     const resume = !awake();
@@ -41,14 +48,14 @@ export function poll(
   }
   const events = ["pointerdown", "keydown", "wheel"];
   events.forEach((e) => window.addEventListener(e, interact));
-  window.addEventListener("online", tick);
+  window.addEventListener("online", online);
   document.addEventListener("visibilitychange", tick);
   void tick();
   return () => {
     stopped = true;
     clearTimeout(timer);
     events.forEach((e) => window.removeEventListener(e, interact));
-    window.removeEventListener("online", tick);
+    window.removeEventListener("online", online);
     document.removeEventListener("visibilitychange", tick);
   };
 }
