@@ -337,6 +337,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print("Keyboard road schedule and cancellation")
     print("Local CEMS/JRC class polygons rendered and toggled off")
     large_start = time.perf_counter()
+    c.evaluate("performance.clearResourceTimings()")
     c.get_by_text("Delhi / 1,000 households").click()
     c.get_by_text("Drill updated", exact=False).filter(has_text="large").wait_for()
     c.get_by_label("Filter households").select_option("All")
@@ -349,6 +350,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         )
 
     assert mapped_count() == 1000
+    print(
+        "Reset fetch ms [start, headers, end] relative to first fetch",
+        c.evaluate("""performance.getEntriesByType('resource')
+            .filter(e=>e.initiatorType==='fetch')
+            .map((e,i,a)=>[e.startTime,e.responseStart,e.responseEnd]
+              .map(t=>Math.round(t-a[0].startTime)))"""),
+    )
     print(
         "Grouped reset seconds", round(time.perf_counter() - large_start, 3), flush=True
     )

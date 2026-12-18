@@ -199,6 +199,14 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 dialog.get_by_text(answer, exact=False).wait_for()
                 capture(p, f"guide-{role}-{width}")
                 box = dialog.get_by_role("textbox")
+                query, expected = {
+                    "household": ("Can I work without internet?", "Saved changes"),
+                    "coordinator": ("How many stops are planned?", "stops ·"),
+                    "volunteer": ("Why was I rerouted?", "Road restrictions"),
+                }[role]
+                box.fill(query)
+                box.press("Enter")
+                dialog.get_by_text(expected, exact=False).wait_for()
                 for q in ["weather tomorrow", "abracadabra", "dispatch volunteers"] + (
                     ["explain volunteer plan"] if role != "coordinator" else []
                 ):
@@ -228,17 +236,26 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             p.close()
     before = c.locator(".leg").all_inner_texts()
     assert len(before) >= 2
+    road_map = c.locator(".leaflet-container").first
+    road_map.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+    capture(c, "approved-route")
     c.get_by_label("Starts in minutes").fill("0")
+    started = time.perf_counter()
     c.get_by_text("Schedule closure").click()
     c.get_by_text("restricted at drill minutes", exact=False).wait_for()
     assert "affected: V" in confirmations[-1], confirmations[-1]
     print(confirmations[-1])
     c.get_by_text("Approved exercise").wait_for(state="hidden")
-    started = time.perf_counter()
-    c.get_by_text("Plan volunteer visits").click()
+    # A closure already schedules a new plan. Do not submit a second job.
     c.get_by_text("Review and approve assignments").wait_for(timeout=30000)
+    c.wait_for_function(
+        "old => document.querySelector('.leg')?.innerText !== old && !!document.querySelector('.leg')",
+        arg=before[0],
+    )
     after = c.locator(".leg").all_inner_texts()
-    print("replan", round(time.perf_counter() - started, 3), flush=True)
+    print("closure to review", round(time.perf_counter() - started, 3), flush=True)
+    road_map.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+    capture(c, "changed-route")
     assert after and before != after
     print("Replanned", len(before), len(after), before[:2], after[:2])
     c.get_by_text("Enable volunteer 02").click()

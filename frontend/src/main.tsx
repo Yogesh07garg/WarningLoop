@@ -509,7 +509,8 @@ function Dashboard({ token }: { token: string }) {
         );
       } else if (!navigator.onLine) setError(reconnect);
       if (!stopped)
-        cancel = poll(checkInbox, 2000, () =>
+        // SAM Local serializes all role tabs through one Lambda container.
+        cancel = poll(checkInbox, samTrial ? 4500 : 2000, () =>
           setError(
             "Updates paused · interact to resume or reload after 15 minutes.",
           ),
@@ -721,7 +722,7 @@ function Dashboard({ token }: { token: string }) {
                     ],
                     [
                       "Why this priority?",
-                      /priorit|score/i,
+                      /priorit|score|rank|why.+first/i,
                       chosen
                         ? label(chosen.id) +
                           " · " +
@@ -734,7 +735,7 @@ function Dashboard({ token }: { token: string }) {
                     ],
                     [
                       "Explain the volunteer plan",
-                      /volunteer plan|current plan|explain.+route/i,
+                      /volunteer plan|current plan|explain.+route|how many stops|plan approved/i,
                       s.route.length +
                         " stops · " +
                         (s.approved
@@ -760,13 +761,13 @@ function Dashboard({ token }: { token: string }) {
                       ],
                       [
                         "What does confirming receipt mean?",
-                        /receipt|confirm/i,
+                        /receipt|confirm|acknowledg|got the warning/i,
                         "It records that you received the warning. It does not establish safety or close requests.",
                         "receipt",
                       ],
                       [
                         "Can I work offline?",
-                        /sync|offline|waiting/i,
+                        /sync|offline|waiting|without (the )?(internet|wi-?fi)|no signal/i,
                         "Saved changes wait on this device. Reconnect in the same role and check for conflicts before resubmitting.",
                         "overview",
                       ],
@@ -774,7 +775,7 @@ function Dashboard({ token }: { token: string }) {
                   : [
                       [
                         "What is my next approved visit?",
-                        /next (approved )?(stop|visit)|my (approved )?(visit|assignment)/i,
+                        /next (approved )?(stop|visit)|my (approved )?(visit|assignment)|where (do|should) i go next/i,
                         s.approved && h && s.route.length
                           ? label(h.id) +
                             " · modeled arrival " +
@@ -785,7 +786,7 @@ function Dashboard({ token }: { token: string }) {
                       ],
                       [
                         "Why did my assignment change?",
-                        /assignment change|blocked|road closure/i,
+                        /assignment change|blocked|road closure|rerout|route change|reassign/i,
                         "Road restrictions or availability can affect plans. The cause may be unknown. Check the latest approval with the coordinator.",
                         "routes",
                       ],
@@ -1380,12 +1381,13 @@ function Dashboard({ token }: { token: string }) {
                     : "Build a fresh proposal."}
                 </p>
               )}
-              <p>
+              <p>3 minutes per stop · No navigation or dispatch</p>
+              <details>
+                <summary>How travel times are estimated</summary>
                 {s.roads
-                  ? "Delhi OSM · synthetic stops placed directly on connected road nodes · estimates up to 20 km/h · turn restrictions unavailable"
-                  : "Synthetic grid only · 90 seconds per link"}{" "}
-                · 3 minutes per stop · No navigation or dispatch
-              </p>
+                  ? "Delhi OpenStreetMap · simulated stops on connected roads · up to 20 km/h · turn restrictions unavailable"
+                  : "Synthetic grid only · 90 seconds per link"}
+              </details>
               {s.summary && (
                 <details>
                   <summary>

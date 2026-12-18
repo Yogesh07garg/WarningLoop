@@ -3,6 +3,7 @@
 import logging
 import os
 import threading
+import time
 from uuid import uuid4
 
 import httpx
@@ -22,7 +23,9 @@ lock = threading.Lock()
 
 
 def invoke(event):
+    queued = time.perf_counter()
     with lock:
+        started = time.perf_counter()
         response = httpx.post(
             f"http://127.0.0.1:{lambda_port}/2015-03-31/functions/Trial/invocations",
             json=event,
@@ -30,6 +33,16 @@ def invoke(event):
             timeout=95,
         )
         response.raise_for_status()
+        if os.getenv("WL_TIMINGS") == "1":
+            print(
+                "SAM ms",
+                event["requestContext"]["http"]["method"],
+                "queue",
+                round((started - queued) * 1000),
+                "invoke",
+                round((time.perf_counter() - started) * 1000),
+                flush=True,
+            )
         result = response.json()
         if (
             not isinstance(result, list)
