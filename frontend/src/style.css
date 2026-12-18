@@ -1238,3 +1238,350 @@ button:hover:not(:disabled) {
 .queue .compact:hover {
   text-decoration: underline;
 }
+
+/* Keep the warning, map and queue together at laptop heights. */
+.console,
+.personal {
+  margin-top: 10px;
+}
+:is(.console, .personal) #overview {
+  margin: 0;
+  padding: 10px 0;
+  line-height: 1.4;
+}
+.banner {
+  margin: 4px 0;
+}
+.banner + p {
+  margin: 6px 0 10px;
+}
+.console .counts {
+  gap: 8px;
+}
+.console .counts article {
+  margin: 0;
+  padding: 9px 12px;
+}
+.console .quick {
+  margin: 0;
+}
+.console #routes,
+.console .queue {
+  padding: 16px;
+}
+.console :is(#routes, .queue) > h2:first-child {
+  margin: 0;
+}
+.console .travel,
+.console .queue > p {
+  margin: 4px 0 8px;
+  font-size: 0.92rem;
+}
+.console .queue section {
+  padding: 12px;
+}
+.console .priority {
+  letter-spacing: normal;
+  margin-bottom: 5px;
+}
+.console .map-controls {
+  margin: 6px 0 10px;
+}
+@media (min-width: 960px) {
+  .console fieldset {
+    gap: 10px;
+  }
+  .console .banner {
+    padding: 10px 18px;
+  }
+  .console .banner h1 {
+    font-size: 1.6rem;
+  }
+  .console .counts {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .console .counts article {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .console .counts article strong {
+    margin: 0;
+    font-size: 1.35rem;
+    white-space: normal;
+  }
+  .console .quick a {
+    margin-left: auto;
+  }
+  .console .map-controls :is(button, select) {
+    font-size: 0.875rem;
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 1099px) {
+  .console nav {
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .console nav strong {
+    display: none;
+  }
+  .console nav a {
+    padding: 4px;
+    line-height: 1.2;
+    justify-content: center;
+    text-align: center;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 760px) {
+  .console nav svg {
+    display: none;
+  }
+  .guide {
+    margin: 0;
+    float: right;
+  }
+  .guide > button {
+    font-size: 0.875rem;
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  :is(.console, .personal) #overview {
+    font-size: 0.76rem;
+    padding: 4px 0;
+    letter-spacing: 0.025em;
+    min-height: 48px;
+  }
+  .console .quick {
+    margin: 8px 0;
+    gap: 6px;
+  }
+  .console .quick a {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .console .quick button {
+    width: auto;
+    flex: 1 1 45%;
+    font-size: 0.9rem;
+    padding: 6px;
+    min-height: 48px;
+  }
+  .personal .inbox p[lang] {
+    font-size: 1.05rem;
+    line-height: 1.4;
+  }
+  .personal .inbox select {
+    font-size: 1rem;
+    padding: 5px;
+  }
+  .personal .receipt,
+  .personal .assistance,
+  .personal .visit {
+    padding: 10px;
+    margin: 8px 0;
+  }
+  .personal .choices {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .personal .choices button {
+    flex: 1 1 42%;
+    font-size: 1rem;
+    padding: 6px;
+    gap: 5px;
+  }
+  .personal .availability {
+    margin: 6px 0;
+  }
+  .personal .availability a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .personal #routes {
+    margin-top: 6px;
+    padding: 12px;
+  }
+  .personal #routes > small:first-child,
+  .personal .inbox > h2 {
+    margin-top: 0;
+  }
+}
+.response {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: #375069;
+}
+.response dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.response dl div {
+  background: #edf4f8;
+  padding: 8px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.response dd {
+  font-weight: 700;
+  color: #123750;
+}
+.guide dialog[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  width: min(95%, 500px);
+  background: white;
+}
+.guide-title,
+.guide form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  margin: 0;
+  flex: none;
+}
+.guide-title {
+  background: #10354e;
+  color: white;
+}
+.guide-title > svg {
+  flex: none;
+  color: #81e5d2;
+  width: 28px;
+  height: 28px;
+}
+.guide .guide-title h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+.guide-title button {
+  margin-left: auto !important;
+  flex: none;
+  padding: 8px;
+  background: transparent;
+  color: white;
+  border: 1px solid #8ab1c6;
+}
+.conversation {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+.conversation > p:first-child {
+  margin: 0 0 12px;
+  color: #405971;
+  font-size: 0.92rem;
+}
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.guide .suggestions button {
+  border-radius: 18px;
+  border: 1px solid #87b9b4;
+  background: #f4fcfa;
+  color: #105856;
+  text-transform: none;
+  padding: 8px 12px;
+  text-align: left;
+}
+.guide .suggestions button:hover {
+  background: #d5f3ef;
+}
+.guide .conversation [aria-live]:not(:empty) {
+  background: transparent;
+  padding: 4px;
+  margin-top: 10px;
+}
+.question {
+  margin: 4px 0 12px auto;
+  background: #163e61;
+  color: white;
+  width: fit-content;
+  max-width: 90%;
+  border-radius: 16px 16px 3px 16px;
+  padding: 10px 14px;
+}
+.reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #def5ef;
+  border-radius: 3px 16px 16px;
+  padding: 12px;
+}
+.reply svg {
+  flex: none;
+}
+.reply p {
+  margin: 0 0 6px;
+}
+.guide form {
+  border-top: 1px solid #d6e4eb;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reply {
+    animation: reveal 0.16s ease-out;
+  }
+}
+
+.personal .audio select {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+}
+.personal .audio select:has(option[value="hi"]:checked) {
+  flex-basis: 12rem;
+}
+.personal .audio span:empty {
+  display: none;
+}
+.road-map .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+@media (max-width: 760px) {
+  .personal .audio {
+    gap: 5px;
+  }
+  .personal .audio button {
+    gap: 4px;
+    font-size: 1rem;
+  }
+  .personal .assistance .primary {
+    width: auto;
+    padding-inline: 10px;
+    font-size: 1rem;
+  }
+  .personal .assistance .flex {
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+  .personal .choices button {
+    padding: 2px 5px;
+  }
+  .personal .next {
+    margin-top: 8px !important;
+  }
+  .guide {
+    margin: 2px 0 4px 7px;
+  }
+}

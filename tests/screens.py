@@ -127,6 +127,12 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.context.set_offline(False)
     h.get_by_text("Open requests · Blankets", exact=True).wait_for()
     print("sync", round(time.perf_counter() - started, 3), flush=True)
+    assert h.locator(".response dd").all_text_contents() == [
+        "Unconfirmed",
+        "Blankets",
+        "Not shown here",
+        "No report",
+    ]
     h.get_by_role("button", name="Confirm receipt").click()
     h.get_by_text("Receipt confirmed").wait_for()
     c.get_by_text("Household 001 · Received", exact=False).wait_for()
@@ -139,6 +145,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             if sam and width not in (360, 1440):
                 continue
             p = page(role, width)
+            if role == "coordinator" and width >= 1280:
+                p.locator(".delhi-streets").first.wait_for()
+                top = p.locator(".road-map").first.bounding_box()["y"]
+                priority = p.locator(".priority").first
+                assert "Blankets" in priority.inner_text()
+                print("map and priority top", width, top, priority.bounding_box()["y"])
+                assert top < 620 and priority.bounding_box()["y"] < 700
             if role == "household":
                 p.get_by_text("Receipt confirmed").wait_for()
                 p.locator(".open-help").evaluate("el=>el.scrollIntoView({block:'end'})")
@@ -197,6 +210,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 }[role]
                 dialog.get_by_role("button", name=prompt).click()
                 dialog.get_by_text(answer, exact=False).wait_for()
+                assert dialog.locator("[aria-live]").evaluate(
+                    "e=>e===document.activeElement"
+                )
                 capture(p, f"guide-{role}-{width}")
                 box = dialog.get_by_role("textbox")
                 query, expected = {
@@ -222,6 +238,15 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                     p.get_by_role("button", name="Show on map").first.click()
                     assert p.locator(".picked").count() == 1
                     assert p.get_by_label("Locate household").input_value()
+                    assert p.locator(".picked .response dd").all_text_contents() == [
+                        "Confirmed",
+                        "Blankets",
+                        "Approved",
+                        "No report",
+                    ]
+                    if width == 360:
+                        p.locator(".picked .response").scroll_into_view_if_needed()
+                        capture(p, "selected")
                     p.locator(".picked .why").click()
                     p.locator(".picked strong").filter(has_text="Priority ").wait_for()
                     p.locator(".quick").get_by_text("Unconfirmed", exact=False).click()
@@ -273,6 +298,17 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     second.locator(".next").evaluate("el=>el.scrollIntoView({block:'center'})")
     capture(second, "handoff")
     print("Blankets reassigned to V2 after V1 withdrawal")
+    if not sam:
+        c.get_by_text("Blankets · Confirm help was provided").first.click()
+        h.locator(".response").get_by_text("Reported · Blankets", exact=True).wait_for()
+        assert h.locator(".response dd").all_text_contents() == [
+            "Confirmed",
+            "None open",
+            "Not shown here",
+            "Reported · Blankets",
+        ]
+        h.locator(".response").scroll_into_view_if_needed()
+        capture(h, "fulfilled")
     browser.close()
     server.should_exit = True
     if launch:

@@ -378,6 +378,52 @@ function App() {
   );
 }
 import { poll, awake } from "./poll";
+function ResponseStatus({
+  row,
+  assigned,
+  stale,
+}: {
+  row: Row;
+  assigned?: boolean;
+  stale: boolean;
+}) {
+  // A fulfilled category may be requested again. Keep both records visible.
+  const states = [
+    ["Warning received", row.ack ? "Confirmed" : "Unconfirmed"],
+    ["Help requested", row.help.join(", ") || "None open"],
+    [
+      "Visit assigned",
+      assigned === undefined
+        ? "Not shown here"
+        : assigned
+          ? "Approved"
+          : "No current visit",
+    ],
+    [
+      "Help provided",
+      row.fulfilled.length
+        ? "Reported · " + row.fulfilled.join(", ")
+        : "No report",
+    ],
+  ];
+  return (
+    <div className="response">
+      <strong>
+        {stale ? "Last saved response · verify after sync" : "Response status"}
+      </strong>
+      <dl>
+        {states.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      Receipt does not confirm safety. A visit or contact alone does not confirm
+      help.
+    </div>
+  );
+}
 function Dashboard({ token }: { token: string }) {
   const [s, setState] = useState<State>(),
     [version, setVersion] = useState(0),
@@ -650,6 +696,7 @@ function Dashboard({ token }: { token: string }) {
       (a, b) =>
         Number(!!b.help.length) - Number(!!a.help.length) || b.score - a.score,
     );
+  const stale = !!error || !!items.length || !navigator.onLine;
   const chosen = visible.find((r) => String(r.id) === selection) ?? visible[0];
   const jump = (name: string) => {
     setFilter(name);
@@ -700,7 +747,7 @@ function Dashboard({ token }: { token: string }) {
         !new URLSearchParams(location.search).has("noGuide") && (
           <Guide
             role={s.role}
-            stale={!!error || !!items.length || !navigator.onLine}
+            stale={stale}
             topics={
               s.role === "coordinator"
                 ? [
@@ -894,45 +941,34 @@ function Dashboard({ token }: { token: string }) {
         {s.role === "household" ? (
           <article className="inbox">
             <h2>{label(h.id)} · Warning inbox</h2>
-            <select
-              aria-label="Drill transcript language"
-              value={hindi ? "hi" : "en"}
-              onChange={(e) => {
-                stopAudio();
-                setHindi(e.target.value === "hi");
-              }}
-            >
-              <option value="en">English</option>
-              <option value="hi">हिन्दी · drill draft</option>
-            </select>
             {hindi && (
               <p>Unreviewed rehearsal copy · no official instructions</p>
             )}
             <p lang={hindi ? "hi" : "en"}>{warning}</p>
-            {"speechSynthesis" in window && (
-              <div className="audio flex flex-wrap gap-2">
-                <button disabled={audio === "Starting…"} onClick={toggle}>
-                  <Volume2 aria-hidden="true" />
-                  {audio}
-                </button>
-                <button onClick={stopAudio}>Stop</button>
-                <span role="status">{message}</span>
-              </div>
-            )}
-            <section id="receipt" tabIndex={-1} className="receipt">
-              <h2>Did you get this warning?</h2>
-              <p>Confirming receipt keeps your requests open.</p>
-              {h.ack ? (
-                <strong className="confirmed">
-                  <CheckCircle2 />
-                  Receipt confirmed
-                </strong>
-              ) : (
-                <button className="primary" onClick={() => send("ack")}>
-                  Confirm receipt
-                </button>
+            <div className="audio flex flex-wrap gap-2">
+              {" "}
+              <select
+                aria-label="Drill transcript language"
+                value={hindi ? "hi" : "en"}
+                onChange={(e) => {
+                  stopAudio();
+                  setHindi(e.target.value === "hi");
+                }}
+              >
+                <option value="en">English</option>
+                <option value="hi">हिन्दी · drill draft</option>
+              </select>
+              {"speechSynthesis" in window && (
+                <>
+                  <button disabled={audio === "Starting…"} onClick={toggle}>
+                    <Volume2 aria-hidden="true" />
+                    {audio}
+                  </button>
+                  <button onClick={stopAudio}>Stop</button>
+                  <span role="status">{message}</span>
+                </>
               )}
-            </section>
+            </div>{" "}
             <section id="assistance" tabIndex={-1} className="assistance">
               <h2>Request assistance</h2>
               <div className="choices">
@@ -968,6 +1004,21 @@ function Dashboard({ token }: { token: string }) {
               </p>
               <p>Reported fulfilled · {h.fulfilled.join(", ") || "None"}</p>
             </section>
+            <section id="receipt" tabIndex={-1} className="receipt">
+              <h2>Did you get this warning?</h2>
+              <p>Confirming receipt keeps your requests open.</p>
+              {h.ack ? (
+                <strong className="confirmed">
+                  <CheckCircle2 />
+                  Receipt confirmed
+                </strong>
+              ) : (
+                <button className="primary" onClick={() => send("ack")}>
+                  Confirm receipt
+                </button>
+              )}
+            </section>
+            <ResponseStatus row={h} stale={stale} />
           </article>
         ) : (
           <>
@@ -1381,7 +1432,27 @@ function Dashboard({ token }: { token: string }) {
                     : "Build a fresh proposal."}
                 </p>
               )}
-              <p>3 minutes per stop · No navigation or dispatch</p>
+              <p className="travel">
+                3 minutes per stop · No navigation or dispatch
+              </p>
+              {s.roads && (
+                <Roads
+                  roadToken={token}
+                  token={
+                    !hosted && !samTrial && s.role === "coordinator"
+                      ? token
+                      : undefined
+                  }
+                  selection={selection}
+                  selectPoint={selectPoint}
+                  points={s.role === "coordinator" ? visible : rows}
+                  lines={s.route.flatMap((l) =>
+                    l.geometry
+                      ? [{ path: l.geometry, worker: l.worker ?? 0 }]
+                      : [],
+                  )}
+                />
+              )}
               <details>
                 <summary>How travel times are estimated</summary>
                 {s.roads
@@ -1427,24 +1498,6 @@ function Dashboard({ token }: { token: string }) {
                   ))}
                 </details>
               ) : null}
-              {s.roads && (
-                <Roads
-                  roadToken={token}
-                  token={
-                    !hosted && !samTrial && s.role === "coordinator"
-                      ? token
-                      : undefined
-                  }
-                  selection={selection}
-                  selectPoint={selectPoint}
-                  points={s.role === "coordinator" ? visible : rows}
-                  lines={s.route.flatMap((l) =>
-                    l.geometry
-                      ? [{ path: l.geometry, worker: l.worker ?? 0 }]
-                      : [],
-                  )}
-                />
-              )}
               {!s.route.length
                 ? "No current stops. Check availability and deadlines."
                 : s.route.map((l, index) => (
@@ -1513,7 +1566,9 @@ function Dashboard({ token }: { token: string }) {
                     className={selection === String(r.id) ? "picked" : ""}
                   >
                     {r.help.length > 0 && (
-                      <span className="priority">Help requested</span>
+                      <span className="priority">
+                        Help requested · {r.help.join(", ")}
+                      </span>
                     )}
                     {visible.length > 200 && selection !== String(r.id) ? (
                       <>
@@ -1575,6 +1630,16 @@ function Dashboard({ token }: { token: string }) {
                         >
                           Why this priority?
                         </button>
+                        {selection === String(r.id) && (
+                          <ResponseStatus
+                            row={r}
+                            stale={stale}
+                            assigned={
+                              s.approved &&
+                              s.route.some((leg) => leg.id === r.id)
+                            }
+                          />
+                        )}
                         {explained === r.id && (
                           <div>
                             H-{String(r.id + 1).padStart(3, "0")} ·{" "}
