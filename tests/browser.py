@@ -95,9 +95,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     h.get_by_text("All changes saved", exact=False).wait_for()
     h.context.set_offline(True)
     h.get_by_text("Request help").click()
-    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.get_by_text("Changes waiting to sync · help", exact=False).wait_for()
     h.reload()
-    h.get_by_text("Pending · help", exact=False).wait_for()
+    h.get_by_text("Changes waiting to sync · help", exact=False).wait_for()
     h.evaluate("sessionStorage.setItem('drillUntil','1')")
     h.reload()
     h.get_by_text("Cold-wave outreach").wait_for()
@@ -114,20 +114,22 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     context.set_offline(False)
     h.get_by_text("volunteer", exact=True).click()
     h.get_by_text("No current stops", exact=False).wait_for()
-    assert "Pending · help" not in h.locator("body").inner_text()
+    assert "Changes waiting to sync · help" not in h.locator("body").inner_text()
     h.get_by_text("Exit role").click()
     assert h.evaluate("!sessionStorage.getItem('drillToken')")
     h.get_by_text("household", exact=True).click()
     h.get_by_text("Open requests · Blankets").wait_for()
-    print("Server loss, expiry, closed tab, role isolation, logout and recovery verified")
+    print(
+        "Server loss, expiry, closed tab, role isolation, logout and recovery verified"
+    )
     started = time.perf_counter()
     h.get_by_role("button", name="Confirm receipt").click()
     h.get_by_text("Receipt confirmed").wait_for()
-    c.get_by_text("H-001 · Received", exact=False).wait_for()
+    c.get_by_text("Household 001 · Received", exact=False).wait_for()
     elapsed = time.perf_counter() - started
     print(f"Authenticated click to coordinator receipt {elapsed:.3f}s", flush=True)
     assert elapsed < 5
-    c.get_by_text("Build proposal").click()
+    c.get_by_text("Plan volunteer visits").click()
     confirmations = []
 
     def accept_dialog(dialog):
@@ -135,29 +137,29 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         dialog.accept()
 
     c.on("dialog", accept_dialog)
-    c.get_by_text("Approve exercise").click()
+    c.get_by_text("Review and approve assignments").click()
     c.get_by_text("Approved exercise").wait_for()
     w = page("volunteer", 360)
     w.get_by_text("Reached", exact=True).click()
     c.get_by_label("Filter households").select_option("All")
     c.get_by_text("Contact · Reached").wait_for()
     c.get_by_label("Filter households").select_option("Outstanding")
-    c.get_by_text("Blankets · Record fulfillment").wait_for()
+    c.get_by_text("Blankets · Confirm help was provided").wait_for()
     print(
         "Desktop Edge 360/1440 synthetic help, receipt, proposal, approval, contact, open assistance verified"
     )
     h.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     h.wait_for_function("navigator.serviceWorker.controller !== null")
     h.wait_for_timeout(2400)
-    h.get_by_label("Assistance type").select_option("Heating assistance")
+    h.get_by_role("button", name="Heating assistance", exact=True).click()
     h.context.set_offline(True)
     h.get_by_text("Request help").click()
-    h.get_by_text("Pending · help", exact=False).first.wait_for()
-    h.get_by_label("Assistance type").select_option("Warm clothing")
+    h.get_by_text("Changes waiting to sync · help", exact=False).first.wait_for()
+    h.get_by_role("button", name="Warm clothing", exact=True).click()
     h.get_by_text("Request help").click()
-    h.get_by_text("Pending · help", exact=False).nth(1).wait_for()
+    h.get_by_text("Changes waiting to sync · help", exact=False).nth(1).wait_for()
     h.reload()
-    h.get_by_text("Pending · help", exact=False).first.wait_for()
+    h.get_by_text("Changes waiting to sync · help", exact=False).first.wait_for()
     h.context.set_offline(False)
     h.get_by_text("Open requests · Blankets, Heating assistance").wait_for()
     h.get_by_text("Open requests", exact=False).filter(
@@ -165,17 +167,17 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     ).wait_for()
     print("Two dependent requests synced")
     print("Offline help persisted through reload and synchronized")
-    h.get_by_label("Assistance type").select_option("Other")
+    h.get_by_role("button", name="Other", exact=True).click()
     h.context.set_offline(True)
     h.get_by_text("Request help").click()
-    h.get_by_text("Pending · help", exact=False).first.wait_for()
-    c.get_by_text("Warm clothing · Record fulfillment").wait_for()
-    c.get_by_role("button", name="Advance 5 min").click()
+    h.get_by_text("Changes waiting to sync · help", exact=False).first.wait_for()
+    c.get_by_text("Warm clothing · Confirm help was provided").wait_for()
+    c.get_by_role("button", name="Advance exercise time · 5 min").click()
     c.get_by_text("Drill updated · advance").wait_for()
     h.context.set_offline(False)
-    h.get_by_text("Discard conflict").wait_for()
+    h.get_by_text("Discard outdated request").wait_for()
     h.reload()
-    h.get_by_text("Discard conflict").click()
+    h.get_by_text("Discard outdated request").click()
     h.get_by_text("Local operation discarded").wait_for()
     print(
         "Stale version retained after reconnect and reload. Explicit discard verified."
@@ -192,8 +194,8 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     })""")
     h.get_by_text("Expired or undated", exact=False).wait_for()
     assert "expired-fixture" not in h.locator("body").inner_text()
-    h.get_by_text("Discard conflict").click()
-    h.get_by_text("Discard conflict").wait_for(state="hidden")
+    h.get_by_text("Discard outdated request").click()
+    h.get_by_text("Discard outdated request").wait_for(state="hidden")
     print("Expired queued request redacted and retained as a conflict")
     keys = []
 
@@ -207,22 +209,22 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             route.continue_()
 
     h.route("**/drills/current/help", lose_once)
-    h.get_by_label("Assistance type").select_option("Other")
+    h.get_by_role("button", name="Other", exact=True).click()
     h.get_by_text("Request help").click()
     h.get_by_text("Open requests", exact=False).filter(has_text="Other").wait_for()
-    h.get_by_text("Pending", exact=False).wait_for(state="hidden")
+    h.get_by_text("Changes waiting to sync", exact=False).wait_for(state="hidden")
     assert len(keys) == 2 and keys[0] == keys[1]
     print(
         "Response dropped after HTTP 200, same idempotency key retried once, queue cleared"
     )
     c.set_default_timeout(25000)
-    c.get_by_text("Other · Record fulfillment").wait_for()
+    c.get_by_text("Other · Confirm help was provided").wait_for()
     with c.expect_response("**/drills/current/delhi") as reset:
         c.get_by_text("Delhi road drill").click()
     assert reset.value.status == 200, reset.value.status
     c.get_by_text("Central Delhi", exact=False).wait_for()
-    c.get_by_text("Build proposal").click()
-    c.get_by_text("Approve exercise").wait_for()
+    c.get_by_text("Plan volunteer visits").click()
+    c.get_by_text("Review and approve assignments").wait_for()
     c.locator(".leaflet-container").wait_for()
     print("Delhi route and Leaflet preview loaded")
     c.get_by_text("Load benchmarks and audit").click()
@@ -234,17 +236,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print("Benchmark panel and Hindi draft visible")
     c.get_by_text("Enable volunteer 02").click()
     c.locator(".leg").filter(has_text="V2 /").first.wait_for()
-    c.get_by_text("Approve exercise").click()
+    c.get_by_text("Review and approve assignments").click()
     c.get_by_text("Approved exercise").wait_for()
     backup = page("Volunteer 02", 360)
-    backup.get_by_text("Next", exact=False).first.wait_for()
+    backup.get_by_role("heading", name="Next · Household").wait_for()
     c.locator(".route-worker-0").first.wait_for(state="attached")
     c.locator(".route-worker-1").first.wait_for(state="attached")
     picker = c.get_by_label("Locate household")
+    tick = time.perf_counter()
     picker.focus()
     picker.press("ArrowDown")
     c.locator(".leaflet-tooltip").first.wait_for()
     assert picker.input_value()
+    assert c.locator(".picked").get_attribute("data-household") == picker.input_value()
+    print("map selection", time.perf_counter() - tick)
     picker.press("Home")
     assert not picker.input_value()
     print("Keyboard marker selection and both volunteer overlays verified")
@@ -301,20 +306,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     print("Offline volunteer approval withdrawn until successful refresh")
     backup.get_by_text("Mark unavailable").click()
     c.get_by_text("Volunteer 02 / Unavailable").wait_for()
-    c.get_by_text("Approve exercise").wait_for()
+    c.get_by_text("Review and approve assignments").wait_for()
     assert c.locator(".leg").filter(has_text="V2 /").count() == 0
     print(
         "Second volunteer scoped Delhi route, emulated foreground GPS stop and reapproval after withdrawal verified"
     )
     backup.get_by_text("Mark available", exact=True).click()
     c.get_by_text("Volunteer 02 / Available").wait_for()
-    c.get_by_text("Approve exercise").click()
+    c.get_by_text("Review and approve assignments").click()
     backup.get_by_text("Approved exercise").wait_for()
     backup.context.set_offline(True)
     backup.get_by_text("Cached route", exact=False).wait_for()
     c.get_by_role("button", name="Release offline volunteer 02").click()
     c.get_by_text("Volunteer 02 / Unavailable").wait_for()
-    c.get_by_text("Approve exercise").wait_for()
+    c.get_by_text("Review and approve assignments").wait_for()
     assert c.locator(".leg").filter(has_text="V2 /").count() == 0
     backup.context.set_offline(False)
     backup.get_by_text("Mark available", exact=True).wait_for()
@@ -355,8 +360,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     )
     assert c.locator("[data-household]").count() == 1000
     assert c.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    tick = time.perf_counter()
     c.get_by_label("Filter households").select_option("Outstanding")
     c.locator(".household-marker").nth(999).wait_for(state="detached")
+    print("filter", time.perf_counter() - tick)
     assert (
         c.locator("[data-household]").count() == c.locator(".household-marker").count()
     )
@@ -366,20 +373,30 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.get_by_role("button", name="Group nearby households").click()
     c.locator(".household-cluster").first.wait_for()
     assert mapped_count() == c.locator("[data-household]").count()
+    c.locator(".compact").first.click()
+    c.locator(".picked .why").click()
+    c.locator(".picked strong").filter(has_text="Priority ").wait_for()
+    assert c.locator(".picked").get_attribute("data-household") == picker.input_value()
     c.route("**/alerts/import", lambda r: r.fulfill(status=503, body="{}"))
     with c.expect_response("**/alerts/import"):
         c.get_by_role("button", name="Check SACHET").click()
     c.get_by_text("Source unavailable · previous records may be stale").wait_for()
-    c.route("**/alerts/import", lambda r: r.fulfill(json={
-        "version": 1, "data": {"status": "Test empty feed", "attempt": 1, "history": []}
-    }))
+    c.route(
+        "**/alerts/import",
+        lambda r: r.fulfill(
+            json={
+                "version": 1,
+                "data": {"status": "Test empty feed", "attempt": 1, "history": []},
+            }
+        ),
+    )
     c.get_by_role("button", name="Check SACHET").click()
     c.get_by_text("No records returned", exact=False).wait_for()
     print("Source preview outage and empty retry verified locally")
     c.get_by_label("Timed exercise").select_option("Flood")
     c.get_by_role("button", name="Start timed exercise").click()
     c.get_by_role("heading", name="Flood", exact=True).wait_for()
-    c.get_by_role("button", name="Advance 5 min").click()
+    c.get_by_role("button", name="Advance exercise time · 5 min").click()
     c.get_by_text("5 min ·", exact=False).filter(
         has_text="simulated receipts"
     ).wait_for()

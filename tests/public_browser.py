@@ -76,8 +76,10 @@ def run():
                     page.get_by_label("Timed exercise").select_option("Heatwave")
                     page.get_by_role("button", name="Start timed exercise").click()
                     page.get_by_role("heading", name="Heatwave", exact=True).wait_for()
-                    page.get_by_role("button", name="Build proposal").click()
-                    page.get_by_role("button", name="Approve exercise").click()
+                    page.get_by_role("button", name="Plan volunteer visits").click()
+                    page.get_by_role(
+                        "button", name="Review and approve assignments"
+                    ).click()
                     page.get_by_text("Approved exercise").wait_for()
                 elif role == "household":
                     page.get_by_text(

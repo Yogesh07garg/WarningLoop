@@ -76,7 +76,13 @@ try {
       if ($LASTEXITCODE) {throw 'SAM browser session failed'}
     } finally {
       if (!$sam.HasExited) {taskkill /PID $sam.Id /T /F}
-      docker ps -q --filter network=$network --filter ancestor=warningloop:rapid-x86_64 | ForEach-Object {docker stop $_}
+      # Another local trial can move the rapid image tag while this session runs.
+      # Match the original container config on this disposable network only.
+      docker ps -q --filter network=$network | ForEach-Object {
+        $container = $_
+        $image = docker inspect --format '{{.Config.Image}}' $container
+        if ($image -eq 'warningloop:rapid-x86_64') { docker stop $container }
+      }
     }
   } finally { docker stop $id }
 } finally { docker network rm $network }
