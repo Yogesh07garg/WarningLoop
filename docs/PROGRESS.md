@@ -197,3 +197,7 @@ Next isolate SAM review latency and intermittent large reset delay, complete the
 ## Release 58 · 18 December 2026
 
 Local demonstration frozen at application tree e2445d1. [Regression, timing and evidence](../evidence/release58.md) and [demonstration states](DEMO58.md). Original F01–F30 statuses unchanged. Private gallery in evidence/private/Release58.html. Participant deferred physical-only checks. Next await participant review before recording. Historical mail and path disclosure remain blocked. No hosted run, provider send or publication. OpenAI Codex assisted.
+
+## Release 59 · 18 December 2026
+
+Final local UI rehearsal completed on abf6d0e with public asset guards cb76bec. [Measurements, tests and handoff](../evidence/release59.md). Private gallery in evidence/private/Release59.html. All F01–F30 acceptance ratings remain unchanged. Fallback tag rollback-f04229b. Next obtain participant recording, licensing and privacy decisions. No publication, history rewrite, recording, hosted deployment or sends. OpenAI Codex assisted.
