@@ -229,7 +229,7 @@ function App() {
           <p>
             {hosted
               ? "Hosted practice · Delhi routing requires the verified road asset. Source preview samples one CAP message. External delivery is unavailable."
-              : "Choose a local practice role. Open another tab to follow the same drill."}{" "}
+              : "Who received the warning? Who still needs blankets? Choose a role and open another tab to follow the same drill."}{" "}
             All households are synthetic. No messages or volunteers will be
             sent.
           </p>
@@ -649,6 +649,8 @@ function Dashboard({ token }: { token: string }) {
               </div>
             )}
             <hr />
+            <h2>Did you get this warning?</h2>
+            <p>Confirming receipt keeps your requests open.</p>
             {h.ack ? (
               <strong>Receipt confirmed</strong>
             ) : (
@@ -676,7 +678,9 @@ function Dashboard({ token }: { token: string }) {
                 </button>
               )}
             </div>
-            <p>Open requests · {h.help.join(", ") || "None"}</p>
+            <p className={h.help.length ? "open-help" : ""} role="status">
+              Open requests · {h.help.join(", ") || "None"}
+            </p>
             <p>Reported fulfilled · {h.fulfilled.join(", ") || "None"}</p>
           </article>
         ) : (
@@ -807,7 +811,10 @@ function Dashboard({ token }: { token: string }) {
                     {s.closed ? "closed" : "open"} · Seed {s.seed}
                   </p>
                   <div className="flex gap-2 flex-wrap">
-                    {(!hosted || s.roadAsset) && (
+                    {!s.roadAsset && (
+                      <p>Practice grid · Delhi requires a private road file.</p>
+                    )}
+                    {s.roadAsset && (
                       <>
                         <button
                           onClick={() =>
@@ -896,7 +903,12 @@ function Dashboard({ token }: { token: string }) {
                             list="segments"
                             name="edge"
                             pattern="[0-9]+/[0-9]+"
-                            defaultValue={s.segment?.join("/")}
+                            key={s.route[1]?.path.join("/") || "default"}
+                            defaultValue={
+                              s.route[1]?.path.length > 1
+                                ? s.route[1].path.slice(0, 2).join("/")
+                                : s.segment?.join("/")
+                            }
                           />
                         </label>
                         <datalist id="segments">

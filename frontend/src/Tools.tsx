@@ -153,7 +153,8 @@ export function Roads({
     );
     if (group.getBounds().isValid()) bounds.extend(group.getBounds());
     if (bounds.isValid())
-      map.fitBounds(bounds, { padding: [18, 18], maxZoom: 16 });
+      // Street data can replace this map before an animated fit finishes.
+      map.fitBounds(bounds, { padding: [18, 18], maxZoom: 16, animate: false });
     else map.setView([28.63, 77.21], 13);
     draw();
     if (clustered) map.on("zoomend", draw);

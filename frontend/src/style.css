@@ -542,3 +542,10 @@ select[aria-label="Drill transcript language"] {
     width: 100%;
   }
 }
+.personal .open-help {
+  background: #fff2d6;
+  color: #713900;
+  border-left: 5px solid #ba6100;
+  padding: 12px;
+  font-weight: 700;
+}

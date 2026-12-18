@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .drill import assigned, plan, priority, road_seed, seed, snapshot, team, valid
-from .roads import delhi
+from .roads import SOURCE, delhi
 
 app = FastAPI()
 app.add_middleware(
@@ -180,6 +180,8 @@ def street_layer(role):
 
 
 def scoped(s, role, v):
+    if role == "coordinator":
+        s["roadAsset"] = SOURCE.is_file()
     for r in s["rows"]:
         r["pending"] = priority(r, s["clock"])
     if role == "coordinator" and s.get("roads"):
