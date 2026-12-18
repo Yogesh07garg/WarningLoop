@@ -208,40 +208,42 @@ export function Roads({
   }, [selection, key, layer, clustered]);
   return (
     <>
-      {points.length >= 250 && (
-        <button
-          aria-pressed={clustered}
-          onClick={() => {
-            selectPoint("");
-            setGrouping(!clustered);
-          }}
-        >
-          {clustered ? "Show individual markers" : "Group nearby households"}
-        </button>
-      )}
-      {points.some((p) => p.point) && (
-        <label>
-          Locate household
-          <select
-            value={selected ? selection : ""}
-            onChange={(e) => selectPoint(e.target.value)}
+      <div className="map-controls">
+        {points.length >= 250 && (
+          <button
+            aria-pressed={clustered}
+            onClick={() => {
+              selectPoint("");
+              setGrouping(!clustered);
+            }}
           >
-            <option value="">All visible points</option>
-            {points
-              .filter((p) => p.point)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {code(p.id)}
-                </option>
-              ))}
-          </select>
-        </label>
-      )}
-      {token && (
-        <button onClick={toggle}>
-          {layer ? "Hide static flood layer" : "Review static flood layer"}
-        </button>
-      )}
+            {clustered ? "Show individual markers" : "Group nearby households"}
+          </button>
+        )}
+        {points.some((p) => p.point) && (
+          <label>
+            Locate household
+            <select
+              value={selected ? selection : ""}
+              onChange={(e) => selectPoint(e.target.value)}
+            >
+              <option value="">All visible points</option>
+              {points
+                .filter((p) => p.point)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {code(p.id)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        {token && (
+          <button onClick={toggle}>
+            {layer ? "Hide static flood layer" : "Review static flood layer"}
+          </button>
+        )}
+      </div>
       {error && <p>{error}</p>}
       {layer && (
         <aside>

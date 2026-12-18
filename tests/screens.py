@@ -108,6 +108,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 )
                 p.locator(".delhi-streets").first.wait_for()
                 p.wait_for_timeout(600)
+                assert p.locator(".map-controls").first.evaluate("""el => {
+                    const boxes = [...el.querySelectorAll('button, select')]
+                        .map(node => node.getBoundingClientRect());
+                    return boxes.length && boxes.every((a,i) =>
+                        a.height >= 44 && boxes.slice(i+1).every(b =>
+                            b.left >= a.right + 7 || b.top >= a.bottom + 7));
+                }""")
             for control in ("button", "textbox", "combobox", "checkbox", "link"):
                 assert p.get_by_role(control, name="", exact=True).count() == 0, (
                     role,

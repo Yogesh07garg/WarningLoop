@@ -645,3 +645,14 @@ select[aria-label="Drill transcript language"] {
     min-inline-size: 8rem;
   }
 }
+.map-controls,
+.map-controls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.map-controls {
+  margin-block: 10px;
+}
