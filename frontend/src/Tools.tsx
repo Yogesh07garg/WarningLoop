@@ -306,13 +306,20 @@ export function GPS({ token, version }: { token?: string; version: number }) {
       report("Stopping share. Server expiry within 30 seconds.");
       fetch(api + "position", {
         method: "DELETE",
+        signal: AbortSignal.timeout(10000),
         keepalive: true,
         headers: { Authorization: "Bearer " + token },
       })
         .then((r) => {
-          if (r.ok) report("Sharing stopped");
+          report(
+            r.ok
+              ? "Sharing stopped"
+              : "Stop unconfirmed. Last share expires within 30 seconds.",
+          );
         })
-        .catch(() => report("Offline. Last share expires within 30 seconds."));
+        .catch(() =>
+          report("Stop unconfirmed. Last share expires within 30 seconds."),
+        );
     }
   }
   async function share() {
@@ -324,6 +331,7 @@ export function GPS({ token, version }: { token?: string; version: number }) {
     sharing.current = true;
     try {
       const res = await fetch(api + "position", {
+        signal: AbortSignal.timeout(10000),
         method: "POST",
         headers: {
           Authorization: "Bearer " + token,
@@ -349,7 +357,8 @@ export function GPS({ token, version }: { token?: string; version: number }) {
           : "Share rejected. Check assignment, age and accuracy.",
       );
     } catch {
-      report("Share unconfirmed. Any copy expires in 30 seconds.");
+      if (sharing.current)
+        report("Share unconfirmed. Any copy expires in 30 seconds.");
     }
   }
   const [active, set] = useState(false),
@@ -437,7 +446,7 @@ export function GPS({ token, version }: { token?: string; version: number }) {
         </button>
       )}
       <p role="status">{shared}</p>
-      <p>{message}</p>
+      <p role="status">{message}</p>
       {navigator.geolocation ? (
         <button
           onClick={() => {
@@ -478,6 +487,7 @@ export function Source({ token }: { token: string }) {
     [records, update] = useState<Alert[]>([]);
   const [version, saveVersion] = useState(0);
   const [sample, setSample] = useState<{ digest: string; until: number }>();
+  const [checking, setChecking] = useState(false);
   const [result, report] = useState("");
   async function change(action: string, digest: string) {
     if (
@@ -501,10 +511,14 @@ export function Source({ token }: { token: string }) {
     return () => clearInterval(timer);
   }, []);
   async function check() {
+    if (checking) return;
+    setChecking(true);
+    report("");
     set("Checking SACHET…");
     setSample(undefined);
     try {
       const r = await fetch(api + "alerts/import", {
+        signal: AbortSignal.timeout(30000),
         method: "POST",
         headers: { Authorization: "Bearer " + token },
       });
@@ -525,15 +539,22 @@ export function Source({ token }: { token: string }) {
       );
       tick(Date.now());
       update(data.history.reverse());
+      if (!data.history.length)
+        report("No records returned. This does not establish safety.");
     } catch {
+      setSample(undefined);
       set("Source unavailable · previous records may be stale");
+    } finally {
+      setChecking(false);
     }
   }
   return (
     <article>
       <h2>Official source preview</h2>
       <p>Coordinator review / synthetic inbox only / no external delivery</p>
-      <button onClick={check}>Check SACHET</button>
+      <button onClick={check} disabled={checking}>
+        Check SACHET
+      </button>
       <p role="status">{status}</p>
       {sample && now >= sample.until && (
         <p>Sample stale. Check SACHET again.</p>

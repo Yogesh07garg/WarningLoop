@@ -67,7 +67,9 @@ try {
       }
       if (!$ready.ready) {throw 'SAM unavailable'}
       if ($Rehearse) {
-        .venv/Scripts/python -m tests.screens rehearsal55 --sam --launch
+        $run="sam-$web-$(Get-Date -Format yyyyMMdd-HHmmss)-$PID"
+        Write-Output "Private screenshot prefix: $run"
+        .venv/Scripts/python -m tests.screens $run --sam --launch
       } else {
         .venv/Scripts/python -m uvicorn tests.sam_web:app --host 127.0.0.1 --port $web --no-access-log
       }

@@ -26,9 +26,13 @@ const files = [
   "/icon.svg",
   ...readdirSync("dist/assets").map((name) => "/assets/" + name),
 ];
-const version =
-  "warningloop-" +
-  createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 16);
+// Index, manifest and notices can change without changing any asset name.
+const digest = createHash("sha256");
+for (const path of files) {
+  const bytes = readFileSync(path === "/" ? "dist/index.html" : "dist" + path);
+  digest.update(JSON.stringify([path, bytes.length])).update(bytes);
+}
+const version = "warningloop-" + digest.digest("hex").slice(0, 16);
 writeFileSync(
   "dist/sw.js",
   `

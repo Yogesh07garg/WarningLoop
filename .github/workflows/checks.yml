@@ -20,6 +20,9 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - name: Verify public Delhi extract
+        run: echo '4bbf5d1710978f9d70d7110552812279374174dcfcf8270effd40663a25e78df  data/delhi.xml' | sha256sum --check
       - run: ruff check backend tests
       - run: mypy --check-untyped-defs --ignore-missing-imports backend
       - run: python -m pytest -p no:cacheprovider -q tests
@@ -27,6 +30,7 @@ jobs:
       - run: node frontend/poll.test.mjs
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
+      - run: test -s frontend/dist/THIRD-PARTY.txt
       - run: npm --prefix frontend audit --audit-level=high
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests.public_browser

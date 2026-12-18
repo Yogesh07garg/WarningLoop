@@ -260,6 +260,14 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     backup.get_by_text("Sharing stopped").wait_for()
     print("Emulated approximate fix consent, coordinator read and stop verified")
     backup.get_by_text("fix cleared", exact=False).wait_for()
+    backup.route("**/position", lambda route: route.fulfill(status=503, body="{}"))
+    backup.get_by_text("Allow local GPS check").click()
+    backup.get_by_text("Device only", exact=False).wait_for()
+    backup.get_by_text("Share one approximate", exact=False).click()
+    backup.get_by_text("Share rejected", exact=False).wait_for()
+    backup.get_by_text("Stop GPS").click()
+    backup.get_by_text("Stop unconfirmed", exact=False).wait_for()
+    backup.unroute("**/position")
     session = backup.context.new_cdp_session(backup)
 
     def permission(value):
@@ -361,7 +369,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     c.route("**/alerts/import", lambda r: r.fulfill(status=503, body="{}"))
     with c.expect_response("**/alerts/import"):
         c.get_by_role("button", name="Check SACHET").click()
-    print("Source preview outage intercepted locally")
+    c.get_by_text("Source unavailable · previous records may be stale").wait_for()
+    c.route("**/alerts/import", lambda r: r.fulfill(json={
+        "version": 1, "data": {"status": "Test empty feed", "attempt": 1, "history": []}
+    }))
+    c.get_by_role("button", name="Check SACHET").click()
+    c.get_by_text("No records returned", exact=False).wait_for()
+    print("Source preview outage and empty retry verified locally")
     c.get_by_label("Timed exercise").select_option("Flood")
     c.get_by_role("button", name="Start timed exercise").click()
     c.get_by_role("heading", name="Flood", exact=True).wait_for()
